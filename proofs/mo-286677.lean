@@ -1,43 +1,35 @@
 import OMAStatements.S_mo_286677
-import Mathlib
+
 open scoped InnerProductSpace
+
 theorem OMA.solution : type_of% @OMA.S_mo_286677.main := by
-  intro L _ _ br b h hb
-  have sk : ∀ x y z, ⟪b x y, z⟫_ℝ = -⟪b x z, y⟫_ℝ := by
-    intro x y z
-    have := h x y z
-    have := real_inner_comm y (b x z)
-    linarith
-  have key : ∀ x y z, ⟪br x y, z⟫_ℝ + ⟪y, br x z⟫_ℝ = -⟪b y x, z⟫_ℝ - ⟪b z x, y⟫_ℝ := by
-    intro x y z
-    rw [← hb, ← hb, inner_sub_left, inner_sub_right]
-    have := sk x y z
-    have := real_inner_comm y (b x z)
-    have := real_inner_comm y (b z x)
-    linarith
-  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
-  · intro h0 x y z
-    rw [key]
-    have hp : ∀ x y z, ⟪b x y, z⟫_ℝ + ⟪b y x, z⟫_ℝ = 0 := by
-      intro x y z
-      have := h0 (x + y)
-      simp [h0] at this
-      rw [← inner_add_left, this, inner_zero_left]
-    linarith [hp y x z, hp z x y, sk x y z, sk x z y]
-  · intro hc x
-    have := hc x x (b x x)
-    rw [key] at this
-    have h5 := h (b x x) x x
-    have h6 := real_inner_comm x (b (b x x) x)
-    have h7 := sk x x (b x x)
-    have e : ⟪b x x, b x x⟫_ℝ = 0 := by linarith
-    exact inner_self_eq_zero.mp e
-  · intro h0 x y
-    rw [← hb, h0, h0, sub_zero]
-  · intro hc x y
-    have sym : ∀ x y z, ⟪b x y, z⟫_ℝ = ⟪b y x, z⟫_ℝ := fun x y z => by
-      have := hb x y; rw [hc] at this; rw [sub_eq_zero.mp this]
-    have e : ⟪b x y, b x y⟫_ℝ = 0 := by
-      have := sym x y (b x y)
-      linarith [sym x y (b x y), sk y x (b x y), sym y (b x y) x, sk (b x y) y x, sym (b x y) x y, sk x (b x y) y, sk x y (b x y)]
-    exact inner_self_eq_zero.mp e
+  intro L _ _ br b hmet ht
+  have hanti (hd : ∀ x, b x x = 0) (x y : L) : b y x = -b x y := by
+    have h := hd (x+y)
+    simp only [map_add, LinearMap.add_apply, hd, zero_add, add_zero] at h
+    exact (eq_neg_of_add_eq_zero_left h)
+  have hcrit :
+      (∀ x, b x x = 0) ↔ ∀ x y z, ⟪br x y, z⟫_ℝ + ⟪y, br x z⟫_ℝ = 0 := by
+    constructor
+    · intro hd x y z
+      rw [← ht, ← ht, hanti hd x y, hanti hd x z]
+      simp only [sub_neg_eq_add, inner_add_left, inner_add_right]
+      linarith [hmet x y z]
+    · intro hb x
+      have h0 : br x x = 0 := by rw [← ht, sub_self]
+      have hz (z : L) : ⟪b x x, z⟫_ℝ = 0 := by
+        have hh := hb x x z
+        rw [h0, inner_zero_left, zero_add, ← ht, inner_sub_right] at hh
+        have hr := hmet z x x
+        rw [real_inner_comm x (b z x)] at hr
+        linarith [hmet x x z]
+      exact inner_self_eq_zero.mp (hz (b x x))
+  refine ⟨hcrit, ?_⟩
+  constructor
+  · intro h x y
+    rw [← ht, h, h, sub_self]
+  · intro hb x y
+    have hd : ∀ x, b x x = 0 := hcrit.mpr (by simp [hb])
+    have hs := ht x y
+    rw [hb, hanti hd x y, sub_neg_eq_add, ← two_smul ℝ] at hs
+    exact (smul_eq_zero.mp hs).resolve_left (by norm_num)

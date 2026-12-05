@@ -2,22 +2,18 @@ import OMAStatements.S_mo_226832
 import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_226832.main := by
-  intro a b c ha hb hc hab hca
-  obtain ⟨m, rfl⟩ := hb
-  obtain ⟨j, rfl⟩ := hc
-  obtain ⟨t, ht⟩ := ha
-  have h1 : 2 * m + 1 - (j + j) - 1 = 2 * (m - j) := by omega
-  have h2 : a - 2 * (j + j) = 2 * (t - 2 * j) + 1 := by omega
-  rw [h1, h2]
-  rcases Nat.eq_zero_or_pos (m - j) with h0 | hpos
-  · rw [h0]; simp
-  · obtain ⟨r, hr⟩ : ∃ r, m - j = r + 1 := ⟨m - j - 1, by omega⟩
-    rw [hr]
-    have key := Nat.add_one_mul_choose_eq (2 * r + 1) (2 * (t - 2 * j))
-    have e : 2 * (r + 1) = 2 * r + 1 + 1 := by ring
-    rw [e]
-    have hdiv : 2 ∣ (2 * r + 1 + 1).choose (2 * (t - 2 * j) + 1) * (2 * (t - 2 * j) + 1) := by
-      rw [← key]; exact ⟨(r + 1) * (2 * r + 1).choose (2 * (t - 2 * j)), by ring⟩
-    have hcop : Nat.Coprime 2 (2 * (t - 2 * j) + 1) := by
-      exact (Nat.prime_two.coprime_iff_not_dvd).2 (by omega)
-    exact hcop.dvd_of_dvd_mul_right hdiv
+  intro a b c ha hb hc hab hac
+  have ha' := Nat.odd_iff.mp ha
+  have hb' := Nat.odd_iff.mp hb
+  have hc' := Nat.dvd_iff_mod_eq_zero.mp hc.two_dvd
+  let n := b-c-1
+  let k := a-2*c
+  have hn : n%2=0 := by dsimp [n]; omega
+  have hk : k%2=1 := by dsimp [k]; omega
+  have hk0 : 0 < k := by omega
+  have he := Nat.choose_succ_right_eq n (k-1)
+  rw [show k-1+1=k by omega] at he
+  have hh : (n-(k-1))%2=0 := by omega
+  have hm := congrArg (· % 2) he
+  simp [Nat.mul_mod, hk, hh] at hm
+  exact Nat.dvd_iff_mod_eq_zero.mpr hm

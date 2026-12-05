@@ -1,115 +1,106 @@
 import OMAStatements.S_oeis_a114847
 
+namespace OMA.X_oeis_a114847
 open OMA.S_oeis_a114847
 
-private theorem exception_bounds {p : ℕ} (hp : p ∈ exceptions) : 10 ≤ p ∧ p < 100 := by
-  simp [exceptions] at hp
+lemma pow_bound (k : ℕ) (hk : 2 ≤ k) : 20 * k ≤ 10 ^ k := by
+  induction k, hk using Nat.le_induction with
+  | base => norm_num
+  | succ k hk ih => rw [pow_succ]; omega
+
+lemma dc_eq (p k : ℕ) (h1 : 10 ^ k ≤ p) (h2 : p < 10 ^ (k + 1)) : digitCount p = k + 1 := by
+  unfold digitCount
+  have a : (Nat.digits 10 p).length ≤ k + 1 := (Nat.digits_length_le_iff (by norm_num) p).mpr h2
+  have b : ¬ (Nat.digits 10 p).length ≤ k := fun h => by
+    have := (Nat.digits_length_le_iff (by norm_num) p).mp h
+    omega
   omega
 
-private theorem two_digit_check :
-    ∀ p : Fin 100, p.val.Prime → 10 ≤ p.val → ((p.val - 2).Prime ↔ p.val ∉ exceptions) := by
-  decide
-
-private theorem two_prime_partition {p : ℕ} (hp : p.Prime) (h₁ : 10 ≤ p) :
-    HasPrimePartition p 2 ↔ (p - 2).Prime := by
-  constructor
-  · rintro ⟨parts, hlength, hprime, hsum⟩
-    obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp hlength
-    have ha : a.Prime := hprime a (by simp)
-    have hb : b.Prime := hprime b (by simp)
-    have hab : a + b = p := by simpa using hsum
-    by_cases ha₂ : a = 2
-    · rwa [show p - 2 = b by omega]
-    by_cases hb₂ : b = 2
-    · rwa [show p - 2 = a by omega]
-    obtain ⟨i, hi⟩ := ha.odd_of_ne_two ha₂
-    obtain ⟨j, hj⟩ := hb.odd_of_ne_two hb₂
-    obtain ⟨k, hk⟩ := hp.odd_of_ne_two (by omega)
+lemma big (hW : WeakGoldbach) (p : ℕ) (hp : p.Prime) (h100 : 100 ≤ p) :
+    HasPrimePartition p (digitCount p) := by
+  have hk3 : 3 ≤ digitCount p := by
+    unfold digitCount
+    by_contra h
+    have h2 : (Nat.digits 10 p).length ≤ 2 := by omega
+    have := (Nat.digits_length_le_iff (by norm_num) p).mp h2
     omega
-  · intro h
-    refine ⟨[2, p - 2], rfl, ?_, ?_⟩
-    · intro q hq
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl
-      · exact Nat.prime_two
-      · exact h
-    · simp only [List.sum_cons, List.sum_nil, add_zero]
-      omega
-
-private theorem enough_for_three (k : ℕ) : 2 * k + 7 ≤ 10 ^ (k + 2) := by
-  induction k with
-  | zero => decide
-  | succ k ih =>
-    rw [show k.succ + 2 = (k + 2) + 1 by omega, pow_succ]
-    omega
-
-private theorem partition_of_large_prime (goldbach : WeakGoldbach) {p : ℕ}
-    (hp : p.Prime) (hl : 100 ≤ p) : HasPrimePartition p (digitCount p) := by
-  have hd : 2 < digitCount p :=
-    (Nat.lt_digits_length_iff (by decide : 1 < 10) p).2 (by simpa using hl)
-  let k := digitCount p - 3
-  have hk : k + 3 = digitCount p := by dsimp [k]; omega
-  have hpow : 10 ^ (k + 2) ≤ p :=
-    (Nat.lt_digits_length_iff (by decide : 1 < 10) p).1 (by change k + 2 < digitCount p; omega)
-  have hlower : 2 * k + 7 ≤ p := (enough_for_three k).trans hpow
-  have hodd : Odd (p - 2 * k) := by
-    obtain ⟨j, hj⟩ := hp.odd_of_ne_two (by omega)
-    exact ⟨j - k, by omega⟩
-  obtain ⟨a, b, c, ha, hb, hc, habc⟩ := goldbach (p - 2 * k) (by omega) hodd
-  refine ⟨[a, b, c] ++ List.replicate k 2, ?_, ?_, ?_⟩
-  · simp only [List.length_append, List.length_cons, List.length_nil, List.length_replicate]
-    omega
+  have hle : 10 ^ digitCount p ≤ 10 * p :=
+    Nat.base_pow_length_digits_le 10 p (by norm_num) (by omega)
+  have hb := pow_bound (digitCount p) (by omega)
+  have hodd : Odd p := hp.odd_of_ne_two (by omega)
+  generalize digitCount p = k at *
+  obtain ⟨a, b, c, ha, hb', hc, hsum⟩ := hW (p - 2 * (k - 3)) (by omega) (by
+    obtain ⟨m, hm⟩ := hodd
+    exact ⟨m - (k - 3), by omega⟩)
+  refine ⟨List.replicate (k - 3) 2 ++ [a, b, c], ?_, ?_, ?_⟩
+  · simp; omega
   · intro q hq
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with (rfl | rfl | rfl) | hq
-    · exact ha
-    · exact hb
-    · exact hc
-    · rw [List.eq_of_mem_replicate hq]
-      exact Nat.prime_two
-  · simp only [List.sum_append, List.sum_cons, List.sum_nil, add_zero, List.sum_replicate,
-      Nat.nsmul_eq_mul]
-    omega
+    simp at hq
+    rcases hq with ⟨-, rfl⟩ | rfl | rfl | rfl <;> first | exact Nat.prime_two | assumption
+  · simp; omega
 
-private theorem partition_iff (goldbach : WeakGoldbach) {p : ℕ} (hp : p.Prime) :
-    HasPrimePartition p (digitCount p) ↔ p ∉ exceptions := by
-  by_cases h₁ : p < 10
-  · have hd₁ : digitCount p ≤ 1 :=
-      (Nat.digits_length_le_iff (by decide : 1 < 10) p).2 (by simpa using h₁)
-    have hd₀ : 0 < digitCount p :=
-      (Nat.lt_digits_length_iff (by decide : 1 < 10) p).2
-        (by simpa using Nat.succ_le_of_lt hp.pos)
-    have hd : digitCount p = 1 := by omega
-    constructor
-    · intro _ h
-      exact (Nat.not_le_of_gt h₁) (exception_bounds h).1
-    · intro _
-      rw [hd]
-      exact ⟨[p], rfl, by simpa, by simp⟩
-  by_cases h₂ : p < 100
-  · have hd₁ : 1 < digitCount p :=
-      (Nat.lt_digits_length_iff (by decide : 1 < 10) p).2 (by simpa using Nat.le_of_not_gt h₁)
-    have hd₂ : digitCount p ≤ 2 :=
-      (Nat.digits_length_le_iff (by decide : 1 < 10) p).2 (by simpa using h₂)
-    have hd : digitCount p = 2 := by omega
-    rw [hd, two_prime_partition hp (by omega)]
-    have h10 : 10 ≤ p := by omega
-    exact two_digit_check ⟨p, h₂⟩ hp h10
-  constructor
-  · intro _ h
-    exact h₂ (exception_bounds h).2
-  · intro _
-    exact partition_of_large_prime goldbach hp (by omega)
+lemma no_part (p : ℕ) (hp : p ∈ exceptions) : ¬ HasPrimePartition p 2 := by
+  rintro ⟨parts, hlen, hprime, hsum⟩
+  obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp hlen
+  have ha : a.Prime := hprime a (by simp)
+  have hb : b.Prime := hprime b (by simp)
+  simp at hsum
+  have key : (p - 2).Prime ∨ Even p := by
+    rcases ha.eq_two_or_odd' with rfl | hao
+    · left
+      have : p - 2 = b := by omega
+      rw [this]; exact hb
+    · rcases hb.eq_two_or_odd' with rfl | hbo
+      · left
+        have : p - 2 = a := by omega
+        rw [this]; exact ha
+      · right
+        rw [← hsum]; exact hao.add_odd hbo
+  simp [exceptions] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    revert key <;> norm_num
 
+end OMA.X_oeis_a114847
+
+open OMA.S_oeis_a114847 OMA.X_oeis_a114847 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a114847.main := by
-  intro goldbach
+  intro hW
   ext p
-  change (∃ n : ℕ, 1 ≤ n ∧ prime n = p ∧ HasPrimePartition p (digitCount p)) ↔
-    p.Prime ∧ p ∉ exceptions
   constructor
-  · rintro ⟨n, _, rfl, h⟩
-    have hp : (prime n).Prime := Nat.nth_mem_of_infinite Nat.infinite_setOfPred_prime _
-    exact ⟨hp, (partition_iff goldbach hp).1 h⟩
-  · rintro ⟨hp, h⟩
-    refine ⟨Nat.count Nat.Prime p + 1, by omega, ?_, (partition_iff goldbach hp).2 h⟩
-    simpa [prime] using Nat.nth_count hp
+  · rintro ⟨n, hn, hnp, hpart⟩
+    have hp : p.Prime := hnp ▸ Nat.prime_nth_prime _
+    refine ⟨hp, ?_⟩
+    intro hex
+    have hex' : p ∈ exceptions := hex
+    have h2 : digitCount p = 2 := by
+      apply dc_eq p 1
+      · simp [exceptions] at hex'; omega
+      · simp [exceptions] at hex'; omega
+    rw [h2] at hpart
+    exact no_part p hex' hpart
+  · rintro ⟨hp, hnex⟩
+    have hp' : p.Prime := hp
+    refine ⟨Nat.count Nat.Prime p + 1, by omega, by simp [prime, Nat.nth_count hp'], ?_⟩
+    by_cases h100 : 100 ≤ p
+    · exact big hW p hp' h100
+    · by_cases h10 : p < 10
+      · have h1 : digitCount p = 1 := dc_eq p 0 (by have := hp'.two_le; omega) (by omega)
+        rw [h1]
+        exact ⟨[p], rfl, by simpa using hp', by simp⟩
+      · have h2 : digitCount p = 2 := dc_eq p 1 (by omega) (by omega)
+        rw [h2]
+        have hlt : p < 100 := by omega
+        have hge : 10 ≤ p := by omega
+        have hgen : (p - 2).Prime → HasPrimePartition p 2 := fun h =>
+          ⟨[2, p - 2], rfl, by
+            intro q hq
+            simp at hq
+            rcases hq with rfl | rfl
+            · exact Nat.prime_two
+            · exact h, by simp; omega⟩
+        clear h100 h10 h2 hp
+        interval_cases p <;>
+          first
+          | (exfalso; revert hp'; norm_num; done)
+          | (exfalso; apply hnex; simp [exceptions]; done)
+          | (apply hgen; norm_num; done)

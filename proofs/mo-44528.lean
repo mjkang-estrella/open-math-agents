@@ -1,41 +1,34 @@
 import OMAStatements.S_mo_44528
-import Mathlib
+import Mathlib.Tactic
 
 theorem OMA.solution : type_of% @OMA.S_mo_44528.main := by
-  intro H h1 h2 hall
-  set p : ℝ := 2 * H with hp
-  have hp1 : 1 < p := by rw [hp]; linarith
-  have hp0 : p ≠ 0 := by linarith
-  set e : ℝ := (1 / 4 : ℝ) ^ (1 / (p - 1)) with he
-  have he0 : 0 < e := Real.rpow_pos_of_pos (by norm_num) _
-  have he1 : e < 1 := Real.rpow_lt_one (by norm_num) (by norm_num) (by
-    apply div_pos one_pos; linarith)
-  have hep : e ^ p = e / 4 := by
-    have h : e ^ (p - 1) = 1 / 4 := by
-      rw [he, ← Real.rpow_mul (by norm_num), one_div_mul_cancel (by linarith), Real.rpow_one]
-    have : e ^ p = e ^ (1 : ℝ) * e ^ (p - 1) := by
-      rw [← Real.rpow_add he0]; ring_nf
-    rw [this, h, Real.rpow_one]; ring
-  set s : ℝ := 1 - e with hs
-  have hs0 : 0 < s := by rw [hs]; linarith
-  have hs1 : s ≤ 1 := by rw [hs]; linarith
-  have hsp : s ^ p ≤ s := by
-    have := Real.rpow_le_rpow_of_exponent_ge hs0 hs1 hp1.le
-    rwa [Real.rpow_one] at this
-  have hsp0 : 0 < s ^ p := Real.rpow_pos_of_pos hs0 _
-  set a : ℝ := s ^ p / 2 with ha
-  set b : ℝ := (1 - e ^ p) / 2 with hb
-  have key := hall 2 ![s, 1] ![b, -a] (by
-    intro i; fin_cases i <;> simp [hs0.le])
-  have m1 : max s 1 = 1 := max_eq_right hs1
-  have m2 : max 1 s = 1 := max_eq_left hs1
-  have a1 : |1 - s| = e := by rw [hs, sub_sub_cancel, abs_of_pos he0]
-  have a2 : |s - 1| = e := by rw [abs_sub_comm, a1]
-  simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
-    max_self, sub_self, abs_zero, Real.zero_rpow hp0, m1, m2, a1, a2, Real.one_rpow,
-    sub_zero] at key
-  rw [← ha, ← hb] at key
-  have hb2 : s ^ p < 4 * b ^ 2 := by
-    rw [hb, hep]; nlinarith
-  have : 0 < a := by rw [ha]; positivity
-  nlinarith
+  intro H hH _ h
+  let p : ℝ := 2 * H
+  have hp : 1 < p := by dsimp [p]; linarith
+  let d : ℝ := (1 / 4 : ℝ) ^ (1 / (p - 1))
+  have hd : 0 < d := Real.rpow_pos_of_pos (by norm_num) _
+  have hdp : d ^ p = d / 4 := by
+    have hh : d ^ (p - 1) = 1 / 4 := by
+      dsimp [d]
+      rw [← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 1 / 4),
+        show 1 / (p - 1) * (p - 1) = 1 by field_simp [show p - 1 ≠ 0 by linarith],
+        Real.rpow_one]
+    calc
+      d ^ p = d ^ (p - 1 + 1) := by congr 1; ring
+      _ = d / 4 := by rw [Real.rpow_add hd, hh, Real.rpow_one]; ring
+  have hlower : 1 + d ≤ (1 + d) ^ p := by
+    simpa only [Real.rpow_one] using
+      Real.rpow_le_rpow_of_exponent_le (show 1 ≤ 1 + d by linarith) hp.le
+  let t : Fin 2 → ℝ := ![1, 1 + d]
+  let c : Fin 2 → ℝ := ![1, -1]
+  have ht (i : Fin 2) : 0 ≤ t i := by fin_cases i <;> simp [t] <;> linarith
+  have hh := h 2 t c ht
+  have hm₁ : max (1 : ℝ) (1 + d) = 1 + d := max_eq_right (by linarith)
+  have hm₂ : max (1 + d) (1 : ℝ) = 1 + d := max_eq_left (by linarith)
+  have ha₁ : |1 + d - 1| = d := by rw [show 1 + d - 1 = d by ring, abs_of_pos hd]
+  have ha₂ : |1 - (1 + d)| = d := by rw [show 1 - (1 + d) = -d by ring, abs_neg, abs_of_pos hd]
+  change 0 ≤ ∑ i, ∑ j, c i * c j * ((max (t i) (t j) ^ p - |t j - t i| ^ p) / 2) at hh
+  norm_num [Fin.sum_univ_two, t, c, hm₁, hm₂, ha₁, ha₂, Real.zero_rpow (show p ≠ 0 by linarith),
+    Real.one_rpow, hdp] at hh
+  rw [abs_of_pos hd, hdp] at hh
+  linarith

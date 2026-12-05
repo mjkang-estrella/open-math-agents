@@ -1,41 +1,35 @@
 import OMAStatements.S_arxiv_2404_13717
+import Mathlib
 
-open OMA.S_arxiv_2404_13717 in
+open OMA.S_arxiv_2404_13717
+
 theorem OMA.solution : type_of% @OMA.S_arxiv_2404_13717.main := by
   intro η
-  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  have h02 : (![0, 0, 0, 0] : Fin 4 → ℝ) 2 = 0 := rfl
+  have h03 : (![0, 0, 0, 0] : Fin 4 → ℝ) 3 = 0 := rfl
+  have h12 : (![1, 0, 0, 0] : Fin 4 → ℝ) 2 = 0 := rfl
+  have h13 : (![1, 0, 0, 0] : Fin 4 → ℝ) 3 = 0 := rfl
+  refine ⟨⟨?_, ?_⟩, ?_, ⟨?_, ?_, ?_, ?_⟩⟩
   · intro x
-    funext i
+    ext i
     fin_cases i <;> simp [R]
   · intro x
-    funext i
-    fin_cases i <;> simp [R, F]
+    ext i
+    fin_cases i <;> simp [F, R, Pi.neg_apply]
   · intro x
-    have hd : DifferentiableAt ℝ (H η) x := by
-      unfold H
-      fun_prop
-    have hc : HasDerivAt (fun t : ℝ => x + t • F η x) (F η x) 0 := by
-      simpa using ((hasDerivAt_id (0 : ℝ)).smul_const (F η x)).const_add x
-    have h1 : HasDerivAt (fun t : ℝ => H η (x + t • F η x)) (fderiv ℝ (H η) x (F η x)) 0 := by
-      have := (show HasFDerivAt (H η) (fderiv ℝ (H η) x) (x + (0 : ℝ) • F η x) by
-        simpa using hd.hasFDerivAt).comp_hasDerivAt (0 : ℝ) hc
-      exact this
-    have h2 : HasDerivAt (fun t : ℝ => H η (x + t • F η x)) 0 0 := by
-      have e : (fun t : ℝ => H η (x + t • F η x)) = fun t : ℝ =>
-          H η x + (1 / 2 * x 1 ^ 2 - x 0 * x 1 ^ 2 - η / 2 * x 2 ^ 2 + x 2 *
-            (-x 0 + η * x 2 + x 0 ^ 2) - 1 / 2 * x 3 ^ 2) * t ^ 2 +
-            (-1 / 3 * x 1 ^ 3) * t ^ 3 := by
-        funext t
-        simp [H, F]
-        ring
-      rw [e]
-      have key : ∀ c A B : ℝ, HasDerivAt (fun t : ℝ => c + A * t ^ 2 + B * t ^ 3) 0 0 := by
-        intro c A B
-        have := ((hasDerivAt_const (0 : ℝ) c).add ((hasDerivAt_pow 2 (0 : ℝ)).const_mul A)).add
-          ((hasDerivAt_pow 3 (0 : ℝ)).const_mul B)
-        exact this.congr_deriv (by simp)
-      exact key _ _ _
-    exact h1.unique h2
+    have hcoord (i : Fin 4) :
+        fderiv ℝ (fun y : Fin 4 → ℝ => y i) x =
+          ContinuousLinearMap.proj i := (hasFDerivAt_apply i x).fderiv
+    unfold H
+    repeat' first
+      | rw [fderiv_fun_add (by fun_prop) (by fun_prop)]
+      | rw [fderiv_fun_sub (by fun_prop) (by fun_prop)]
+      | rw [fderiv_const_mul (by fun_prop) _]
+      | rw [fderiv_fun_pow _ (by fun_prop)]
+      | rw [fderiv_fun_mul (by fun_prop) (by fun_prop)]
+      | rw [hcoord]
+    simp [F, nsmul_eq_mul]
+    ring
   · intro x
     constructor
     · intro h
@@ -44,16 +38,17 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2404_13717.main := by
       have h2 := congrFun h 2
       have h3 := congrFun h 3
       simp [F] at h0 h1 h2 h3
-      rw [h1] at h3
-      have h4 : x 0 * (x 0 - 1) = 0 := by linarith
-      rcases mul_eq_zero.mp h4 with h5 | h5
+      rw [h1, mul_zero, add_zero] at h3
+      have hf : x 0 * (x 0 - 1) = 0 := by nlinarith
+      rcases mul_eq_zero.mp hf with hx | hx
       · left
-        funext i
-        fin_cases i <;> simp [h0, h1, h2, h5]
+        ext i
+        fin_cases i <;> simpa
       · right
-        funext i
-        fin_cases i <;> simp [h0, h1, h2] <;> linarith
-    · rintro (h | h) <;> subst h <;> funext i <;> fin_cases i <;> simp [F]
-  · simp [H]
-  · simp [H]; norm_num
-  · simp [H]; norm_num
+        have hx := sub_eq_zero.mp hx
+        ext i
+        fin_cases i <;> simpa
+    · rintro (rfl | rfl) <;> ext i <;> fin_cases i <;> norm_num [F, h02, h03, h12, h13]
+  · norm_num [H, h02, h03, h12, h13]
+  · norm_num [H, h02, h03, h12, h13]
+  · norm_num [H, h02, h03, h12, h13]

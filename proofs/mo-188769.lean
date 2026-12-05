@@ -1,52 +1,55 @@
 import OMAStatements.S_mo_188769
-import Mathlib
 
-open Matrix in
-theorem OMA.aux_det :
-    (fromBlocks (0 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-      (-1 : Matrix (Fin 3) (Fin 3) ℂ) (0 : Matrix (Fin 3) (Fin 3) ℂ)).det = 1 := by
-  have h : fromBlocks (0 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-      (-1 : Matrix (Fin 3) (Fin 3) ℂ) (0 : Matrix (Fin 3) (Fin 3) ℂ)
-      = fromBlocks (1 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-          (0 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-        * fromBlocks (1 : Matrix (Fin 3) (Fin 3) ℂ) (0 : Matrix (Fin 3) (Fin 3) ℂ)
-          (-1 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-        * fromBlocks (1 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-          (0 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ) := by
-    simp [fromBlocks_multiply]
-  rw [h, det_mul, det_mul, det_fromBlocks_zero₂₁, det_fromBlocks_zero₁₂]
-  simp
+open Matrix OMA.S_mo_188769
 
-open Matrix in
+namespace OMA.X_mo_188769
+
+private def swapBlock (R : Type) [Ring R] : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) R :=
+  fromBlocks 0 1 (-1) 0
+
+set_option maxRecDepth 25000 in
+set_option maxHeartbeats 0 in
+private theorem swap_det_int : (swapBlock ℤ).det = 1 := by decide +kernel
+
+private theorem swap_det : (swapBlock ℂ).det = 1 := by
+  have he : (swapBlock ℤ).map (Int.castRingHom ℂ) = swapBlock ℂ := by
+    ext i j
+    rcases i with i|i <;> rcases j with j|j <;>
+      simp [swapBlock, Matrix.map_apply, Matrix.one_apply]
+  rw [← he]
+  change ((Int.castRingHom ℂ).mapMatrix (swapBlock ℤ)).det = 1
+  rw [← RingHom.map_det, swap_det_int, map_one]
+
+private theorem swap_conj : swapBlock ℂ * drho D1 = drho D2 * swapBlock ℂ := by
+  have h12 : D2 = -D1 := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> norm_num [D1,D2,diagonal_apply]
+  have hT : D1ᵀ = D1 := by simp [D1]
+  simp [drho, swapBlock, fromBlocks_multiply, h12,hT]
+
+end OMA.X_mo_188769
+
+open OMA.X_mo_188769 in
 theorem OMA.solution : type_of% @OMA.S_mo_188769.main := by
   constructor
-  · obtain ⟨a, ha⟩ : ∃ a : Matrix.SpecialLinearGroup (Fin 3 ⊕ Fin 3) ℂ,
-        (a : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ)
-          = fromBlocks (0 : Matrix (Fin 3) (Fin 3) ℂ) (1 : Matrix (Fin 3) (Fin 3) ℂ)
-            (-1 : Matrix (Fin 3) (Fin 3) ℂ) (0 : Matrix (Fin 3) (Fin 3) ℂ) :=
-      ⟨⟨_, OMA.aux_det⟩, rfl⟩
-    refine ⟨a, ?_⟩
-    have h1 : (a : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ) * OMA.S_mo_188769.drho OMA.S_mo_188769.D1
-        = OMA.S_mo_188769.drho OMA.S_mo_188769.D2 * (a : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ) := by
-      have e1 : (-OMA.S_mo_188769.D1ᵀ) = OMA.S_mo_188769.D2 := by
-        ext i j
-        fin_cases i <;> fin_cases j <;> simp [OMA.S_mo_188769.D1, OMA.S_mo_188769.D2]
-      have e2 : (-OMA.S_mo_188769.D1) = OMA.S_mo_188769.D2ᵀ := by
-        ext i j
-        fin_cases i <;> fin_cases j <;> simp [OMA.S_mo_188769.D1, OMA.S_mo_188769.D2]
-      rw [ha]
-      simp only [OMA.S_mo_188769.drho, fromBlocks_multiply]
-      simp [e1, e2]
-    have h2 : (a : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ)
-        * ((a⁻¹ : Matrix.SpecialLinearGroup (Fin 3 ⊕ Fin 3) ℂ) :
-            Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ) = 1 := by
-      rw [← Matrix.SpecialLinearGroup.coe_mul, mul_inv_cancel, Matrix.SpecialLinearGroup.coe_one]
-    rw [h1, Matrix.mul_assoc, h2, Matrix.mul_one]
-  · rintro ⟨b, hb⟩
-    simp only [OMA.S_mo_188769.rho, OMA.S_mo_188769.drho, fromBlocks_multiply] at hb
-    have h11 := (fromBlocks_inj.mp hb).1
-    simp only [Matrix.mul_zero, Matrix.zero_mul, add_zero] at h11
-    have hd := congrArg Matrix.det h11
-    rw [det_mul, det_mul, Matrix.SpecialLinearGroup.det_coe, Matrix.SpecialLinearGroup.det_coe] at hd
-    simp [OMA.S_mo_188769.D1, OMA.S_mo_188769.D2, Matrix.det_diagonal, Fin.prod_univ_three] at hd
-    norm_num at hd
+  · let a : SpecialLinearGroup (Fin 3 ⊕ Fin 3) ℂ := ⟨swapBlock ℂ, swap_det⟩
+    refine ⟨a,?_⟩
+    have ha : (a : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ) *
+        ((a⁻¹ : SpecialLinearGroup (Fin 3 ⊕ Fin 3) ℂ) : Matrix _ _ ℂ) = 1 := by
+      exact congrArg (fun g : SpecialLinearGroup (Fin 3 ⊕ Fin 3) ℂ =>
+        (g : Matrix (Fin 3 ⊕ Fin 3) (Fin 3 ⊕ Fin 3) ℂ)) (mul_inv_cancel a)
+    change swapBlock ℂ * drho D1 * _ = drho D2
+    rw [swap_conj, Matrix.mul_assoc, ← show (a : Matrix _ _ ℂ) = swapBlock ℂ from rfl, ha,
+      Matrix.mul_one]
+  · rintro ⟨b,hb⟩
+    have h := congrArg (fun M => M.toBlocks₁₁) hb
+    simp only [rho,drho,fromBlocks_multiply,Matrix.mul_zero,Matrix.zero_mul,add_zero,
+      zero_add,toBlocks_fromBlocks₁₁] at h
+    have hdet := congrArg Matrix.det h
+    have hb₁ : ((b : Matrix (Fin 3) (Fin 3) ℂ)).det = 1 := b.property
+    have hb₂ : ((b⁻¹ : SpecialLinearGroup (Fin 3) ℂ) : Matrix (Fin 3) (Fin 3) ℂ).det = 1 :=
+      (b⁻¹).property
+    rw [Matrix.det_mul, Matrix.det_mul, hb₁, hb₂, one_mul, mul_one] at hdet
+    simp only [D1,D2, det_diagonal, Fin.prod_univ_three, Matrix.cons_val_zero,
+      Matrix.cons_val_one, Matrix.cons_val_two] at hdet
+    norm_num at hdet

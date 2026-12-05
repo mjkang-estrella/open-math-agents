@@ -1,43 +1,43 @@
 import OMAStatements.S_mo_368086
-import Mathlib
 
-/-!
-The quotient map to outer automorphisms commutes with lifting from the free group. A lift
-through the outer action is determined by images of generators; choosing preimages of
-these gives the automorphisms s, and conversely s induces the lift since relators map
-to inner automorphisms.
--/
+open OMA.S_mo_368086
 
 theorem OMA.solution : type_of% @OMA.S_mo_368086.main := by
+  classical
   intro X H _ R ρ
-  let π : MulAut H →* OMA.S_mo_368086.Outer H := QuotientGroup.mk' (OMA.S_mo_368086.Inner H)
-  have hK : ∀ (s : X → MulAut H) (w : FreeGroup X),
-      π (FreeGroup.lift s w) = FreeGroup.lift (fun x => π (s x)) w := by
-    intro s w
-    exact DFunLike.congr_fun (FreeGroup.ext_hom (π.comp (FreeGroup.lift s))
-      (FreeGroup.lift fun x => π (s x)) (fun x => by simp)) w
-  have hM : ∀ a : MulAut H, a ∈ OMA.S_mo_368086.Inner H ↔ π a = 1 := fun a =>
-    (QuotientGroup.eq_one_iff a).symm
-  have hO : ∀ a : MulAut H, OMA.S_mo_368086.outerAction H (π a) =
-      OMA.S_mo_368086.abelianized H a := fun _ => rfl
+  let π := QuotientGroup.mk' (OMA.S_mo_368086.Inner H)
   constructor
   · rintro ⟨φ, hφ⟩
-    choose s hs using fun x =>
-      QuotientGroup.mk'_surjective (OMA.S_mo_368086.Inner H) (φ (PresentedGroup.of x))
-    have hs' : (fun x => π (s x)) = fun x => φ (PresentedGroup.of x) := funext hs
-    refine ⟨s, fun x => ?_, fun r hr => ?_⟩
-    · rw [← hO, hs x, ← hφ, MonoidHom.comp_apply]
-    · rw [hM, hK, hs']
-      have hL : ∀ w : FreeGroup X, FreeGroup.lift (fun x => φ (PresentedGroup.of x)) w =
-          φ (PresentedGroup.mk R w) := fun w =>
-        DFunLike.congr_fun (FreeGroup.ext_hom (FreeGroup.lift fun x => φ (PresentedGroup.of x))
-          (φ.comp (PresentedGroup.mk R)) (fun x => by simp [PresentedGroup.of])) w
-      rw [hL, PresentedGroup.one_of_mem hr, map_one]
-  · rintro ⟨s, hs1, hs2⟩
-    have h : ∀ r ∈ R, FreeGroup.lift (fun x => π (s x)) r = 1 := fun r hr => by
-      rw [← hK, ← hM]
-      exact hs2 r hr
-    refine ⟨PresentedGroup.toGroup h, ?_⟩
+    have hs (x : X) : ∃ s : MulAut H, π s = φ (PresentedGroup.of x) :=
+      QuotientGroup.mk'_surjective _ _
+    choose s hs using hs
+    refine ⟨s, ?_, ?_⟩
+    · intro x
+      have h := DFunLike.congr_fun hφ (PresentedGroup.of x)
+      change outerAction H (φ (PresentedGroup.of x)) = _ at h
+      rw [← hs] at h
+      exact h
+    · intro r hr
+      have hl : π.comp (FreeGroup.lift s) = φ.comp (PresentedGroup.mk R) := by
+        apply FreeGroup.ext_hom
+        intro x
+        simpa [MonoidHom.comp_apply, PresentedGroup.of] using hs x
+      apply (QuotientGroup.eq_one_iff (N := OMA.S_mo_368086.Inner H) _).mp
+      change π (FreeGroup.lift s r) = 1
+      change (π.comp (FreeGroup.lift s)) r = 1
+      rw [hl, MonoidHom.comp_apply, PresentedGroup.one_of_mem hr, map_one]
+  · rintro ⟨s, hs, hr⟩
+    let f : X → Outer H := π ∘ s
+    have hl : FreeGroup.lift f = π.comp (FreeGroup.lift s) := by
+      apply FreeGroup.ext_hom
+      intro x
+      simp [f]
+    have hrel : ∀ r ∈ R, FreeGroup.lift f r = 1 := by
+      intro r h
+      rw [hl, MonoidHom.comp_apply]
+      exact (QuotientGroup.eq_one_iff (N := OMA.S_mo_368086.Inner H) _).mpr (hr r h)
+    refine ⟨PresentedGroup.toGroup hrel, ?_⟩
     apply PresentedGroup.ext
     intro x
-    rw [MonoidHom.comp_apply, PresentedGroup.toGroup.of, hO, hs1]
+    simp only [MonoidHom.comp_apply, PresentedGroup.toGroup.of]
+    exact hs x

@@ -1,109 +1,75 @@
 import OMAStatements.S_arxiv_2509_22390
-import Mathlib
 
--- The congruence in the proof of Theorem 3.12 of arXiv:2509.22390. In each of the cases
--- N = 2k, N = 4j + 1, N = 4j + 3 the claimed value s = M - 1 satisfies m * s = ±1 mod 2N by an
--- explicit identity, and 0 < 2s < 2N. If r * m = ±1 too, then 2N divides r - s or r + s, and
--- 0 < r < s is impossible.
+namespace OMA.X_arxiv_2509_22390
 
-namespace OMA.Proof_arxiv_2509_22390
+theorem minimal (n r0 m r : ℤ) (hlt : 2 * r0 < n) (hpos : 0 < r) (hr0r : r < r0)
+    (e0 : ℤ) (he0 : e0 = 1 ∨ e0 = -1) (h0 : r0 * m ≡ e0 [ZMOD n])
+    (e : ℤ) (he : e = 1 ∨ e = -1) (h1 : r * m ≡ e [ZMOD n]) : False := by
+  have d0 := Int.ModEq.dvd h0
+  have d1 := Int.ModEq.dvd h1
+  have d2 : n ∣ r * e0 - r0 * e := by
+    have := dvd_sub (dvd_mul_of_dvd_right d0 r) (dvd_mul_of_dvd_right d1 r0)
+    have eq : r * (e0 - r0 * m) - r0 * (e - r * m) = r * e0 - r0 * e := by ring
+    rwa [eq] at this
+  have habs : |r * e0 - r0 * e| < n := by
+    rcases he0 with rfl | rfl <;> rcases he with rfl | rfl <;> rw [abs_lt] <;>
+      constructor <;> linarith
+  have := Int.eq_zero_of_abs_lt_dvd d2 habs
+  rcases he0 with rfl | rfl <;> rcases he with rfl | rfl <;> linarith
 
-theorem key (n m s : ℤ) (hs : 0 < s) (h2 : 2 * s < n)
-    (hms : n ∣ m * s - 1 ∨ n ∣ m * s + 1) :
-    IsLeast {r : ℤ | 0 < r ∧ (r * m ≡ 1 [ZMOD n] ∨ r * m ≡ -1 [ZMOD n])} s := by
-  constructor
-  · refine ⟨hs, ?_⟩
-    rcases hms with ⟨c, hc⟩ | ⟨c, hc⟩
-    · left
-      exact Int.modEq_iff_dvd.mpr ⟨-c, by linear_combination -hc⟩
-    · right
-      exact Int.modEq_iff_dvd.mpr ⟨-c, by linear_combination -hc⟩
+theorem least (n r0 m : ℤ) (hlt : 2 * r0 < n) (hpos : 0 < r0) (e0 : ℤ) (he0 : e0 = 1 ∨ e0 = -1)
+    (h0 : r0 * m ≡ e0 [ZMOD n]) :
+    IsLeast {r : ℤ | 0 < r ∧ (r * m ≡ 1 [ZMOD n] ∨ r * m ≡ -1 [ZMOD n])} r0 := by
+  refine ⟨⟨hpos, ?_⟩, ?_⟩
+  · rcases he0 with rfl | rfl
+    · exact Or.inl h0
+    · exact Or.inr h0
   · rintro r ⟨hr, hrm⟩
-    by_contra hlt
-    have hlt' : r < s := not_le.mp hlt
-    have hd : n ∣ r * m - 1 ∨ n ∣ r * m + 1 := by
-      rcases hrm with h | h
-      · left
-        obtain ⟨c, hc⟩ := Int.modEq_iff_dvd.mp h
-        exact ⟨-c, by linear_combination -hc⟩
-      · right
-        obtain ⟨c, hc⟩ := Int.modEq_iff_dvd.mp h
-        exact ⟨-c, by linear_combination -hc⟩
-    have hz : ∀ x : ℤ, n ∣ x → |x| < n → x = 0 := fun x hx hl => Int.eq_zero_of_abs_lt_dvd hx hl
-    rcases hd with ⟨c1, h1⟩ | ⟨c1, h1⟩ <;> rcases hms with ⟨c3, h3⟩ | ⟨c3, h3⟩
-    · have := hz (r - s) ⟨s * c1 - r * c3, by linear_combination s * h1 - r * h3⟩
-        (by rw [abs_lt]; constructor <;> linarith)
-      linarith
-    · have := hz (r + s) ⟨r * c3 - s * c1, by linear_combination r * h3 - s * h1⟩
-        (by rw [abs_lt]; constructor <;> linarith)
-      linarith
-    · have := hz (r + s) ⟨s * c1 - r * c3, by linear_combination s * h1 - r * h3⟩
-        (by rw [abs_lt]; constructor <;> linarith)
-      linarith
-    · have := hz (r - s) ⟨r * c3 - s * c1, by linear_combination r * h3 - s * h1⟩
-        (by rw [abs_lt]; constructor <;> linarith)
-      linarith
+    by_contra h
+    push_neg at h
+    rcases hrm with h1 | h1
+    · exact minimal n r0 m r hlt hr h e0 he0 h0 1 (Or.inl rfl) h1
+    · exact minimal n r0 m r hlt hr h e0 he0 h0 (-1) (Or.inr rfl) h1
 
-end OMA.Proof_arxiv_2509_22390
+end OMA.X_arxiv_2509_22390
 
+open OMA.X_arxiv_2509_22390 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2509_22390.main := by
   intro N hN
-  rcases Nat.even_or_odd N with he | ho
-  · obtain ⟨k, rfl⟩ := he
-    have hk : 1 ≤ k := by omega
-    have hm : OMA.S_arxiv_2509_22390.m (k + k) = 2 * (k : ℤ) + 1 := by
-      unfold OMA.S_arxiv_2509_22390.m
-      rw [if_pos ⟨k, rfl⟩]
+  unfold OMA.S_arxiv_2509_22390.m
+  rcases Nat.even_or_odd N with ⟨t, ht⟩ | ⟨t, ht⟩
+  · have hdiv : N / 2 = t := by omega
+    rw [if_pos ⟨t, ht⟩, hdiv]
+    subst ht
+    push_cast
+    apply least _ _ _ (by omega) (by omega) (-1) (Or.inr rfl)
+    exact Int.modEq_iff_dvd.mpr ⟨-(t : ℤ), by ring⟩
+  · have hdiv : N / 2 = t := by omega
+    have hdiv2 : (N + 1) / 2 = t + 1 := by omega
+    have hne : ¬ Even N := by
+      rw [Nat.not_even_iff_odd]
+      exact ⟨t, ht⟩
+    rw [if_neg hne, hdiv, hdiv2]
+    subst ht
+    push_cast
+    rcases Nat.even_or_odd t with ⟨s, hs⟩ | ⟨s, hs⟩
+    · have hp : ((-1 : ℤ)) ^ (t + 1) = -1 := by
+        rw [pow_succ, Even.neg_one_pow ⟨s, hs⟩]
+        norm_num
+      rw [hp]
+      have hm : (3 * (2 * (t : ℤ) + 1) + -1) / 2 = 3 * t + 1 := by omega
+      rw [hm]
+      subst hs
       push_cast
-      ring
-    have hdiv : (k + k) / 2 = k := by omega
-    rw [hm, hdiv]
-    apply OMA.Proof_arxiv_2509_22390.key
-    · have : (1 : ℤ) ≤ k := by exact_mod_cast hk
-      linarith
-    · push_cast
-      linarith
-    · right
-      exact ⟨k, by push_cast; ring⟩
-  · have hne : ¬ Even N := Nat.not_even_iff_odd.mpr ho
-    obtain ⟨k, rfl⟩ := ho
-    rcases Nat.even_or_odd k with hke | hko
-    · obtain ⟨j, rfl⟩ := hke
-      have hj : 1 ≤ j := by omega
-      have hm : OMA.S_arxiv_2509_22390.m (2 * (j + j) + 1) = 6 * (j : ℤ) + 1 := by
-        unfold OMA.S_arxiv_2509_22390.m
-        rw [if_neg hne]
-        have h1 : (2 * (j + j) + 1 + 1) / 2 = 2 * j + 1 := by omega
-        rw [h1, pow_succ, pow_mul]
-        push_cast
+      apply least _ _ _ (by omega) (by omega) 1 (Or.inl rfl)
+      exact Int.modEq_iff_dvd.mpr ⟨-(3 * (s : ℤ) - 1), by ring⟩
+    · have hp : ((-1 : ℤ)) ^ (t + 1) = 1 := by
+        rw [pow_succ, Odd.neg_one_pow ⟨s, hs⟩]
         norm_num
-        omega
-      have hdiv : (2 * (j + j) + 1) / 2 = 2 * j := by omega
-      rw [hm, hdiv]
-      have hj' : (1 : ℤ) ≤ j := by exact_mod_cast hj
-      apply OMA.Proof_arxiv_2509_22390.key
-      · push_cast
-        linarith
-      · push_cast
-        linarith
-      · left
-        exact ⟨3 * (j : ℤ) - 1, by push_cast; ring⟩
-    · obtain ⟨j, rfl⟩ := hko
-      have hm : OMA.S_arxiv_2509_22390.m (2 * (2 * j + 1) + 1) = 6 * (j : ℤ) + 5 := by
-        unfold OMA.S_arxiv_2509_22390.m
-        rw [if_neg hne]
-        have h1 : (2 * (2 * j + 1) + 1 + 1) / 2 = 2 * (j + 1) := by omega
-        rw [h1, pow_mul]
-        push_cast
-        norm_num
-        omega
-      have hdiv : (2 * (2 * j + 1) + 1) / 2 = 2 * j + 1 := by omega
-      rw [hm, hdiv]
-      have hj' : (0 : ℤ) ≤ j := by exact_mod_cast Nat.zero_le j
-      apply OMA.Proof_arxiv_2509_22390.key
-      · push_cast
-        linarith
-      · push_cast
-        linarith
-      · right
-        exact ⟨3 * (j : ℤ) + 1, by push_cast; ring⟩
+      rw [hp]
+      have hm : (3 * (2 * (t : ℤ) + 1) + 1) / 2 = 3 * t + 2 := by omega
+      rw [hm]
+      subst hs
+      push_cast
+      apply least _ _ _ (by omega) (by omega) (-1) (Or.inr rfl)
+      exact Int.modEq_iff_dvd.mpr ⟨-(3 * (s : ℤ) + 1), by ring⟩

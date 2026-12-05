@@ -2,9 +2,7 @@ import OMAStatements.S_mo_361714
 import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_361714.main := by
-  intro n hn a b c ha hb hc
-  have h : FermatLastTheoremFor n := by
-    rcases hn with h3 | h4
-    · exact FermatLastTheoremFor.mono h3 fermatLastTheoremThree
-    · exact FermatLastTheoremFor.mono h4 fermatLastTheoremFour
-  exact h a b c ha.ne' hb.ne' hc.ne'
+  intro n h a b c ha hb hc
+  have hn : FermatLastTheoremFor n :=
+    h.elim (fun h3 => fermatLastTheoremThree.mono h3) (fun h4 => fermatLastTheoremFour.mono h4)
+  exact hn a b c ha.ne' hb.ne' hc.ne'

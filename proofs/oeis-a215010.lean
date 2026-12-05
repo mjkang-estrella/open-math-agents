@@ -1,94 +1,86 @@
 import OMAStatements.S_oeis_a215010
-import Mathlib
 
 /-!
-Disproof: a convex equiangular 12-gon whose side lengths are 1, 2, ..., 12.
+Counterexample to the conjecture in OEIS A215010: the decagon with side lengths
+`1, 4, 5, 8, 9, 2, 3, 6, 7, 10` (counterclockwise) has all interior angles equal, and its
+side lengths are `1, 2, ..., 10` (`t = d = 1`) in some order.
 
-Counterclockwise, the sides are (1, 2, 11, 12, 3, 4, 7, 8, 5, 6, 9, 10), that is `t = d = 1` and
-`m = (0, 1, 10, 11, 2, 3, 6, 7, 4, 5, 8, 9)`: on the even positions the offsets are twice the hexagon
-solution (0, 5, 1, 3, 2, 4) of the entry, and on the odd positions they are the same plus one. With
-`ζ = exp(2πi/12)` the closing condition is `∑ s_k ζ^k = 0`, and indeed
-`∑ s_k x^k = c(x) (1 + x^6) + e(x) (1 + x^4 + x^8)` with `c = 1 + 2x + 5x^2 + 6x^3 + 3x^4 + 4x^5`
-and `e = 6x^2 + 6x^3`, while `ζ^6 = -1` and `ζ^8 + ζ^4 + 1 = 0` since `ζ` is a primitive 12th root
-of unity. So hexagons are not the only such polygons (the same doubling works for every n = 6j).
+With `ω = exp(2πi/10)` we have `ω^5 = -1`, so the closing sum `∑ s k * ω^k` equals
+`∑_{k<5} (s k - s (k+5)) ω^k = -(1 - ω + ω^2 - ω^3 + ω^4)`, and
+`(1 + ω)(1 - ω + ω^2 - ω^3 + ω^4) = 1 + ω^5 = 0` with `1 + ω ≠ 0` (its real part is
+`1 + cos(π/5) > 0`).
 -/
 
-namespace OMA.A215010Disproof
+namespace OMA.X_oeis_a215010
 
 open OMA.S_oeis_a215010
 
-/-- The side lengths, as a function on `ℕ`. -/
-def sN (k : ℕ) : ℕ := [1, 2, 11, 12, 3, 4, 7, 8, 5, 6, 9, 10].getD k 0
+/-- The side lengths of the counterexample decagon, counterclockwise. -/
+def s : Fin 10 → ℕ := ![1, 4, 5, 8, 9, 2, 3, 6, 7, 10]
 
-/-- The side lengths of the 12-gon. -/
-def s (k : Fin 12) : ℕ := sN k.val
+/-- The positions `m` with `s k = 1 + m k`. -/
+def m : Fin 10 → Fin 10 := ![0, 3, 4, 7, 8, 1, 2, 5, 6, 9]
 
-/-- The offsets `m`. -/
-def σf : Fin 12 → Fin 12 := ![0, 1, 10, 11, 2, 3, 6, 7, 4, 5, 8, 9]
+/-- The inverse of `m`. -/
+def mInv : Fin 10 → Fin 10 := ![0, 5, 6, 1, 2, 7, 8, 3, 4, 9]
 
-/-- Their inverse. -/
-def σi : Fin 12 → Fin 12 := ![0, 1, 4, 5, 8, 9, 6, 7, 10, 11, 2, 3]
+/-- `m` as a permutation. -/
+def σ : Equiv.Perm (Fin 10) where
+  toFun := m
+  invFun := mInv
+  left_inv := by decide
+  right_inv := by decide
 
-/-- The permutation of offsets. -/
-def σ : Equiv.Perm (Fin 12) := ⟨σf, σi, by decide, by decide⟩
+theorem s_pos : ∀ k, 0 < s k := by decide
 
-theorem hpos : ∀ k, 0 < s k := by decide
-
-theorem hAP : IsArithProgPerm 12 s :=
+theorem s_ap : IsArithProgPerm 10 s :=
   ⟨1, 1, by norm_num, by norm_num, σ, by decide⟩
 
-theorem hclose : ClosesEquiangular 12 s := by
-  unfold ClosesEquiangular
-  set ζ : ℂ := Complex.exp (2 * Real.pi * Complex.I / 12) with hζ
-  have hp : IsPrimitiveRoot ζ 12 := by
-    have := Complex.isPrimitiveRoot_exp 12 (by norm_num)
-    simpa using this
-  have hpow : ∀ k : ℕ, Complex.exp (2 * Real.pi * Complex.I * (k : ℂ) / ((12 : ℕ) : ℂ)) = ζ ^ k := by
+theorem closes : ClosesEquiangular 10 s := by
+  set ω : ℂ := Complex.exp (2 * Real.pi * Complex.I / 10) with hω
+  have h5 : ω ^ 5 = -1 := by
+    rw [hω, ← Complex.exp_nat_mul]
+    have : (5 : ℕ) * (2 * Real.pi * Complex.I / 10) = Real.pi * Complex.I := by
+      push_cast; ring
+    rw [this, Complex.exp_pi_mul_I]
+  have hre : ω.re = Real.cos (Real.pi / 5) := by
+    rw [hω]
+    have : (2 * Real.pi * Complex.I / 10) = ((Real.pi / 5 : ℝ) : ℂ) * Complex.I := by
+      push_cast; ring
+    rw [this, Complex.exp_ofReal_mul_I_re]
+  have hpos : 0 < Real.cos (Real.pi / 5) := by
+    apply Real.cos_pos_of_mem_Ioo; constructor <;> linarith [Real.pi_pos]
+  have hne : 1 + ω ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    simp at this
+    linarith
+  have hQ : 1 - ω + ω ^ 2 - ω ^ 3 + ω ^ 4 = 0 := by
+    have : (1 + ω) * (1 - ω + ω ^ 2 - ω ^ 3 + ω ^ 4) = 0 := by
+      have : (1 + ω) * (1 - ω + ω ^ 2 - ω ^ 3 + ω ^ 4) = 1 + ω ^ 5 := by ring
+      rw [this, h5]; ring
+    rcases mul_eq_zero.mp this with h | h
+    · exact absurd h hne
+    · exact h
+  have hk : ∀ k : ℕ, Complex.exp (2 * Real.pi * Complex.I * (k : ℕ) / ((10 : ℕ) : ℂ)) = ω ^ k := by
     intro k
-    rw [hζ, ← Complex.exp_nat_mul]
+    rw [hω, ← Complex.exp_nat_mul]
     congr 1
-    push_cast
-    ring
-  have h12 : ζ ^ 12 = 1 := hp.pow_eq_one
-  have h6 : ζ ^ 6 + 1 = 0 := by
-    have hne : ζ ^ 6 ≠ 1 := hp.pow_ne_one_of_pos_of_lt (by norm_num) (by norm_num)
-    have hm : (ζ ^ 6 - 1) * (ζ ^ 6 + 1) = 0 := by linear_combination h12
-    rcases mul_eq_zero.mp hm with h | h
-    · exact absurd (sub_eq_zero.mp h) hne
-    · exact h
-  have h3 : ζ ^ 8 + ζ ^ 4 + 1 = 0 := by
-    have hne : ζ ^ 4 ≠ 1 := hp.pow_ne_one_of_pos_of_lt (by norm_num) (by norm_num)
-    have hm : (ζ ^ 4 - 1) * (ζ ^ 8 + ζ ^ 4 + 1) = 0 := by linear_combination h12
-    rcases mul_eq_zero.mp hm with h | h
-    · exact absurd (sub_eq_zero.mp h) hne
-    · exact h
-  have hterm : ∀ k : Fin 12, ((s k : ℕ) : ℂ) *
-      Complex.exp (2 * Real.pi * Complex.I * ((k : ℕ) : ℂ) / ((12 : ℕ) : ℂ)) =
-      (sN (k : ℕ) : ℂ) * ζ ^ (k : ℕ) := fun k => by rw [hpow]; rfl
-  rw [Finset.sum_congr rfl (fun k _ => hterm k)]
-  rw [Fin.sum_univ_eq_sum_range (fun k => (sN k : ℂ) * ζ ^ k) 12]
-  have e0 : sN 0 = 1 := rfl
-  have e1 : sN 1 = 2 := rfl
-  have e2 : sN 2 = 11 := rfl
-  have e3 : sN 3 = 12 := rfl
-  have e4 : sN 4 = 3 := rfl
-  have e5 : sN 5 = 4 := rfl
-  have e6 : sN 6 = 7 := rfl
-  have e7 : sN 7 = 8 := rfl
-  have e8 : sN 8 = 5 := rfl
-  have e9 : sN 9 = 6 := rfl
-  have e10 : sN 10 = 9 := rfl
-  have e11 : sN 11 = 10 := rfl
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9,
-    e10, e11]
-  push_cast
-  linear_combination (1 + 2 * ζ + 5 * ζ ^ 2 + 6 * ζ ^ 3 + 3 * ζ ^ 4 + 4 * ζ ^ 5) * h6 +
-    (6 * ζ ^ 2 + 6 * ζ ^ 3) * h3
-
-end OMA.A215010Disproof
+    push_cast; ring
+  unfold ClosesEquiangular
+  simp only [hk]
+  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, s, Matrix.cons_val_zero, Matrix.cons_val_succ,
+    Fin.val_zero, Fin.val_succ]
+  norm_num
+  have e6 : ω ^ 6 = -ω := by rw [pow_succ, h5]; ring
+  have e7 : ω ^ 7 = -ω ^ 2 := by rw [show 7 = 5 + 2 by rfl, pow_add, h5]; ring
+  have e8 : ω ^ 8 = -ω ^ 3 := by rw [show 8 = 5 + 3 by rfl, pow_add, h5]; ring
+  have e9 : ω ^ 9 = -ω ^ 4 := by rw [show 9 = 5 + 4 by rfl, pow_add, h5]; ring
+  linear_combination (-1 : ℂ) * hQ + 2 * h5 + 3 * e6 + 6 * e7 + 7 * e8 + 10 * e9
+end OMA.X_oeis_a215010
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a215010.main) := by
   intro h
-  have := h 12 OMA.A215010Disproof.s (by norm_num) OMA.A215010Disproof.hpos
-    OMA.A215010Disproof.hclose OMA.A215010Disproof.hAP
+  have := h 10 OMA.X_oeis_a215010.s (by norm_num) OMA.X_oeis_a215010.s_pos
+    OMA.X_oeis_a215010.closes OMA.X_oeis_a215010.s_ap
   norm_num at this

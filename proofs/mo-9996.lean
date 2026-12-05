@@ -1,58 +1,55 @@
 import OMAStatements.S_mo_9996
 
-namespace OMA.P_mo_9996
+namespace OMA.X_mo_9996
 
-lemma single_inj {S : Type} [DecidableEq S] {b d : S}
-    (h : (Pi.single b (1 : ZMod 3) : S → ZMod 3) = Pi.single d 1) : b = d := by
-  by_contra hne
-  have := congrFun h b
-  simp [Pi.single_apply, hne] at this
+def encode {S : Type} [DecidableEq S] (x : S) : S → ZMod 3 :=
+  fun y => if y = x then 1 else 0
 
-lemma pair_mem {S : Type} [DecidableEq S] {a b c d : S}
-    (h : (Pi.single a (1 : ZMod 3) : S → ZMod 3) + Pi.single b 1 =
-      Pi.single c 1 + Pi.single d 1) : a = c ∨ a = d := by
-  by_contra hne
-  push_neg at hne
-  have := congrFun h a
-  simp only [Pi.add_apply, Pi.single_apply, if_neg hne.1, if_neg hne.2] at this
-  by_cases hab : a = b
-  · subst hab
-    simp at this
-    revert this
-    decide
-  · simp [hab] at this
+theorem encode_injective {S : Type} [DecidableEq S] : Function.Injective (@encode S _) := by
+  intro x y h
+  by_contra! he
+  have ha := congrFun h x
+  norm_num [encode, he] at ha
 
-lemma pair_eq {S : Type} [DecidableEq S] {a b c d : S}
-    (h : (Pi.single a (1 : ZMod 3) : S → ZMod 3) + Pi.single b 1 =
-      Pi.single c 1 + Pi.single d 1) : (a = c ∧ b = d) ∨ (a = d ∧ b = c) := by
-  rcases pair_mem h with hac | had
-  · subst hac
-    left
-    exact ⟨rfl, single_inj (add_left_cancel h)⟩
-  · subst had
-    right
-    refine ⟨rfl, single_inj ?_⟩
-    rw [add_comm (Pi.single c 1)] at h
-    exact add_left_cancel h
+theorem mem_pair {S : Type} [DecidableEq S] {u v x y : S}
+    (h : encode x + encode y = encode u + encode v) : u = x ∨ u = y := by
+  by_contra! he
+  have ha := congrFun h u
+  by_cases hv : u = v
+  · subst v
+    norm_num [encode, he.1, he.2] at ha
+    exact (by decide : (0 : ZMod 3) ≠ 2) ha
+  · norm_num [encode, he.1, he.2, hv] at ha
 
-end OMA.P_mo_9996
+end OMA.X_mo_9996
+
+open OMA.X_mo_9996
 
 theorem OMA.solution : type_of% @OMA.S_mo_9996.main := by
-  intro S _ _ _ f
+  intro S _ _ hs f
   constructor
-  · rintro ⟨G, _, _, g, h, hf⟩ x y
-    rw [hf, hf, add_comm]
-  · intro hsym
+  · rintro ⟨G, gG, _, g, h, hh⟩ x y
+    rw [hh x y, hh y x, add_comm]
+  · intro hf
     classical
-    let g : S → (S → ZMod 3) := fun x => Pi.single x 1
-    let h : (S → ZMod 3) → S := fun v =>
-      if hv : ∃ p : S × S, g p.1 + g p.2 = v then f hv.choose.1 hv.choose.2
-      else Classical.arbitrary S
-    refine ⟨S → ZMod 3, inferInstance, inferInstance, g, h, ?_⟩
+    let G := S → ZMod 3
+    let h (v : G) : S := if he : ∃ xy : S × S, encode xy.1 + encode xy.2 = v then
+      f he.choose.1 he.choose.2 else Classical.choice hs
+    refine ⟨G, inferInstance, inferInstance, encode, h, ?_⟩
     intro x y
-    have hv : ∃ p : S × S, g p.1 + g p.2 = g x + g y := ⟨(x, y), rfl⟩
-    simp only [h, dif_pos hv]
-    have hc := hv.choose_spec
-    rcases OMA.P_mo_9996.pair_eq hc with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · rw [h1, h2]
-    · rw [h1, h2, hsym]
+    have he : ∃ xy : S × S, encode xy.1 + encode xy.2 = encode x + encode y :=
+      ⟨(x,y), rfl⟩
+    unfold h
+    rw [dif_pos he]
+    generalize hxy : he.choose = uv
+    have hc := he.choose_spec
+    rw [hxy] at hc
+    obtain ⟨u, v⟩ := uv
+    change encode u + encode v = encode x + encode y at hc
+    rcases mem_pair hc.symm with hux | huy
+    · subst u
+      rw [add_right_inj] at hc
+      rw [encode_injective hc]
+    · subst u
+      rw [add_comm (encode x) (encode y), add_right_inj] at hc
+      rw [encode_injective hc, hf]

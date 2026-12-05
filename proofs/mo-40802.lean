@@ -1,124 +1,99 @@
 import OMAStatements.S_mo_40802
 
-open OMA.S_mo_40802
+namespace OMA.X_mo_40802
 
-private lemma group_inv_formula {n R : Type} [Fintype n] [DecidableEq n] [CommRing R]
-    (A : Matrix n n R) (v u : n → R)
-    (hv : A.mulVec v = 0) (hu : Matrix.vecMul u A = 0) (huv : dotProduct u v = 1)
-    (hdet : IsUnit (A + Matrix.vecMulVec v u).det) :
-    let E := Matrix.vecMulVec v u
-    let X := (A + E)⁻¹ - E
-    IsGroupInverse A X ∧ ∀ Y, IsGroupInverse A Y → Y = X := by
-  intro E X
-  have hAE : A * E = 0 := by
-    rw [Matrix.mul_vecMulVec, hv]
-    ext i j
-    simp [Matrix.vecMulVec_apply]
-  have hEA : E * A = 0 := by
-    rw [Matrix.vecMulVec_mul, hu]
-    ext i j
-    simp [Matrix.vecMulVec_apply]
-  have hEE : E * E = E := by
-    ext i j
-    simp only [E, Matrix.mul_apply, Matrix.vecMulVec_apply]
-    calc
-      ∑ k, v i * u k * (v k * u j)
-          = v i * (∑ k, u k * v k) * u j := by
-            simp only [Finset.mul_sum, Finset.sum_mul]
-            refine Finset.sum_congr rfl fun k _ => by ring
-      _ = v i * u j := by
-            have hdot : (∑ k, u k * v k) = 1 := huv
-            rw [hdot, mul_one]
-  set B := A + E
-  have hBBinv : B * B⁻¹ = 1 := Matrix.mul_nonsing_inv B hdet
-  have hBinvB : B⁻¹ * B = 1 := Matrix.nonsing_inv_mul B hdet
-  have hBE : B * E = E := by simp [B, add_mul, hAE, hEE]
-  have hEB : E * B = E := by simp [B, mul_add, hEA, hEE]
-  have hBinvE : B⁻¹ * E = E := by
-    calc
-      B⁻¹ * E = B⁻¹ * (B * E) := by rw [hBE]
-      _ = (B⁻¹ * B) * E := by rw [Matrix.mul_assoc]
-      _ = E := by rw [hBinvB, Matrix.one_mul]
-  have hEBinv : E * B⁻¹ = E := by
-    calc
-      E * B⁻¹ = (E * B) * B⁻¹ := by rw [hEB]
-      _ = E * (B * B⁻¹) := by rw [Matrix.mul_assoc]
-      _ = E := by rw [hBBinv, Matrix.mul_one]
-  have hAeq : A = B - E := by simp [B]
-  have hAX : A * X = 1 - E := by
-    calc
-      A * X = (B - E) * (B⁻¹ - E) := by rw [hAeq]
-      _ = B * B⁻¹ - B * E - E * B⁻¹ + E * E := by noncomm_ring
-      _ = 1 - E := by rw [hBBinv, hBE, hEBinv, hEE]; abel
-  have hXA : X * A = 1 - E := by
-    calc
-      X * A = (B⁻¹ - E) * (B - E) := by rw [hAeq]
-      _ = B⁻¹ * B - B⁻¹ * E - E * B + E * E := by noncomm_ring
-      _ = 1 - E := by rw [hBinvB, hBinvE, hEB, hEE]; abel
-  have hAXA : A * X * A = A := by
-    rw [hAX, sub_mul, Matrix.one_mul, hEA, sub_zero]
-  have hXAX : X * A * X = X := by
-    calc
-      X * A * X = X * (A * X) := by rw [Matrix.mul_assoc]
-      _ = (B⁻¹ - E) * (1 - E) := by rw [hAX]
-      _ = B⁻¹ * 1 - B⁻¹ * E - E * 1 + E * E := by noncomm_ring
-      _ = B⁻¹ - E := by simp only [Matrix.mul_one, hBinvE, hEE]; abel
-  have hX : IsGroupInverse A X := ⟨hAXA, hXAX, hAX.trans hXA.symm⟩
-  refine ⟨hX, fun Y ⟨hAYA, hYAY, hAY⟩ => ?_⟩
-  have hAX_eq_AY : A * X = A * Y := by
-    calc
-      A * X = (A * Y * A) * X := by rw [hAYA]
-      _ = (Y * A) * (A * X) := by rw [hAY, Matrix.mul_assoc, Matrix.mul_assoc]
-      _ = Y * A * (X * A) := by rw [hAX.trans hXA.symm, Matrix.mul_assoc]
+open Matrix OMA.S_mo_40802
+
+theorem uniq {n R : Type*} [Fintype n] [DecidableEq n] [CommRing R] (A X Y : Matrix n n R)
+    (hX : IsGroupInverse A X) (hY : IsGroupInverse A Y) : Y = X := by
+  obtain ⟨x1, x2, x3⟩ := hX
+  obtain ⟨y1, y2, y3⟩ := hY
+  have hAX : A * X = Y * A := by
+    calc A * X = (A * Y * A) * X := by rw [y1]
+      _ = (A * Y) * (A * X) := by simp only [Matrix.mul_assoc]
+      _ = (Y * A) * (X * A) := by rw [y3, x3]
       _ = Y * (A * X * A) := by simp only [Matrix.mul_assoc]
-      _ = Y * A := by rw [hAXA]
-      _ = A * Y := hAY.symm
-  calc
-    Y = Y * A * Y := hYAY.symm
-    _ = (A * Y) * Y := by rw [hAY]
-    _ = (A * X) * Y := by rw [← hAX_eq_AY]
-    _ = X * (A * Y) := by rw [hAX.trans hXA.symm, Matrix.mul_assoc]
-    _ = X * (A * X) := by rw [← hAX_eq_AY]
-    _ = X := by rw [← Matrix.mul_assoc, hXAX]
+      _ = Y * A := by rw [x1]
+  have hAX' : A * X = A * Y := by rw [hAX, y3]
+  calc Y = Y * A * Y := y2.symm
+    _ = (A * X) * Y := by rw [← hAX]
+    _ = (A * Y) * Y := by rw [hAX']
+    _ = (X * A) * Y := by rw [← hAX', x3]
+    _ = X * (A * Y) := by rw [Matrix.mul_assoc]
+    _ = X * (A * X) := by rw [hAX']
+    _ = X := by rw [← Matrix.mul_assoc, x2]
 
-private lemma unit_det_of_ker_dim_one {n K : Type} [Fintype n] [DecidableEq n] [Field K]
-    (A : Matrix n n K) (v u : n → K)
+theorem part1 {n R : Type*} [Fintype n] [DecidableEq n] [CommRing R]
+    (A : Matrix n n R) (v u : n → R) (hv : A.mulVec v = 0) (hu : Matrix.vecMul u A = 0)
+    (huv : dotProduct u v = 1) (hB : IsUnit (A + Matrix.vecMulVec v u).det) :
+    IsGroupInverse A ((A + Matrix.vecMulVec v u)⁻¹ - Matrix.vecMulVec v u) := by
+  set E := Matrix.vecMulVec v u with hE
+  set B := A + E with hBdef
+  have AE : A * E = 0 := by rw [hE, mul_vecMulVec, hv, zero_vecMulVec]
+  have EA : E * A = 0 := by rw [hE, vecMulVec_mul, hu, vecMulVec_zero]
+  have EE : E * E = E := by rw [hE, vecMulVec_mul_vecMulVec, huv, one_smul]
+  have BE : B * E = E := by rw [hBdef, Matrix.add_mul, AE, EE, zero_add]
+  have EB : E * B = E := by rw [hBdef, Matrix.mul_add, EA, EE, zero_add]
+  have hBi : B * B⁻¹ = 1 := Matrix.mul_nonsing_inv B hB
+  have hiB : B⁻¹ * B = 1 := Matrix.nonsing_inv_mul B hB
+  have EBi : E * B⁻¹ = E := by
+    calc E * B⁻¹ = (E * B) * B⁻¹ := by rw [EB]
+      _ = E := by rw [Matrix.mul_assoc, hBi, Matrix.mul_one]
+  have BiE : B⁻¹ * E = E := by
+    calc B⁻¹ * E = B⁻¹ * (B * E) := by rw [BE]
+      _ = E := by rw [← Matrix.mul_assoc, hiB, Matrix.one_mul]
+  have ABi : A * B⁻¹ = 1 - E := by
+    have : A = B - E := by rw [hBdef]; abel
+    rw [this, Matrix.sub_mul, hBi, EBi]
+  have BiA : B⁻¹ * A = 1 - E := by
+    have : A = B - E := by rw [hBdef]; abel
+    rw [this, Matrix.mul_sub, hiB, BiE]
+  have AX : A * (B⁻¹ - E) = 1 - E := by rw [Matrix.mul_sub, ABi, AE, sub_zero]
+  have XA : (B⁻¹ - E) * A = 1 - E := by rw [Matrix.sub_mul, BiA, EA, sub_zero]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [AX, Matrix.sub_mul, Matrix.one_mul, EA, sub_zero]
+  · rw [XA, Matrix.sub_mul, Matrix.one_mul, Matrix.mul_sub, EBi, EE, sub_self, sub_zero]
+  · rw [AX, XA]
+
+theorem part2 {n K : Type*} [Fintype n] [DecidableEq n] [Field K]
+    (A : Matrix n n K) (v u : n → K) (hv : A.mulVec v = 0)
     (hker : ∀ x, A.mulVec x = 0 → ∃ c : K, x = c • v)
     (hu : Matrix.vecMul u A = 0) (huv : dotProduct u v = 1) :
     IsUnit (A + Matrix.vecMulVec v u).det := by
   rw [isUnit_iff_ne_zero]
-  intro h0
-  obtain ⟨x, hx0, hx⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr h0
-  rw [Matrix.add_mulVec, Matrix.vecMulVec_mulVec] at hx
-  have hux : dotProduct u x = 0 := by
-    have hdot := congr_arg (dotProduct u) hx
-    simp only [dotProduct_zero, dotProduct_add, dotProduct_smul] at hdot
-    have huAx : dotProduct u (A.mulVec x) = 0 := by
-      rw [Matrix.dotProduct_mulVec, hu, zero_dotProduct]
-    rw [huAx, zero_add, huv] at hdot
-    simpa [op_smul_eq_mul] using hdot
-  rw [hux, MulOpposite.op_zero, zero_smul, add_zero] at hx
-  obtain ⟨c, rfl⟩ := hker x hx
-  have hcu : c = 0 := by
-    have := hux
-    rw [dotProduct_smul, smul_eq_mul, huv, mul_one] at this
+  intro hdet
+  obtain ⟨x, hx0, hx⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdet
+  rw [Matrix.add_mulVec, vecMulVec_mulVec, op_smul_eq_smul] at hx
+  have h1 : u ⬝ᵥ (A *ᵥ x) = 0 := by
+    rw [Matrix.dotProduct_mulVec, hu, zero_dotProduct]
+  have h2 : u ⬝ᵥ x = 0 := by
+    have := congrArg (fun w => u ⬝ᵥ w) hx
+    simp only [dotProduct_add, h1, zero_add, dotProduct_zero, dotProduct_smul, huv,
+      smul_eq_mul, mul_one] at this
     exact this
-  exact hx0 (by rw [hcu, zero_smul])
+  have hAx : A *ᵥ x = 0 := by
+    rw [h2] at hx
+    simpa using hx
+  obtain ⟨c, rfl⟩ := hker x hAx
+  rw [dotProduct_smul, huv, smul_eq_mul, mul_one] at h2
+  exact hx0 (by rw [h2, zero_smul])
 
+end OMA.X_mo_40802
+
+open OMA.X_mo_40802 Matrix in
 theorem OMA.solution : type_of% @OMA.S_mo_40802.main := by
-  refine ⟨fun n R _ _ _ A v u hv hu huv hdet => group_inv_formula A v u hv hu huv hdet,
-    fun n K _ _ _ A v u _ hker hu huv => unit_det_of_ker_dim_one A v u hker hu huv,
-    fun m P lam v u hv hu huv hker => ?_⟩
-  intro A E X
-  have hAv : A.mulVec v = 0 := by
-    simp [A, Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec, hv]
-  have huA : Matrix.vecMul u A = 0 := by
-    simp [A, Matrix.vecMul_sub, Matrix.vecMul_smul, Matrix.vecMul_one, hu]
-  have hkerA : ∀ x, A.mulVec x = 0 → ∃ c : ℝ, x = c • v := by
-    intro x hx
-    apply hker x
-    have hx' : lam • x - P.mulVec x = 0 := by
-      simpa [A, Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec] using hx
-    exact (sub_eq_zero.mp hx').symm
-  have hdet := unit_det_of_ker_dim_one A v u hkerA huA huv
-  exact ⟨hdet, group_inv_formula A v u hAv huA huv hdet⟩
+  refine ⟨fun n R _ _ _ A v u hv hu huv hB => ?_, fun n K _ _ _ A v u hv hker hu huv =>
+    part2 A v u hv hker hu huv, fun m P lam v u hPv huP huv hker => ?_⟩
+  · exact ⟨part1 A v u hv hu huv hB, fun Y hY => uniq _ _ _ (part1 A v u hv hu huv hB) hY⟩
+  · intro A E X
+    have hv : A.mulVec v = 0 := by
+      simp [A, Matrix.sub_mulVec, hPv, Matrix.smul_mulVec]
+    have hu : Matrix.vecMul u A = 0 := by
+      simp [A, Matrix.vecMul_sub, huP, Matrix.vecMul_smul]
+    have hk : ∀ x, A.mulVec x = 0 → ∃ c : ℝ, x = c • v := by
+      intro x hx
+      apply hker
+      simp [A, Matrix.sub_mulVec, Matrix.smul_mulVec] at hx
+      exact (sub_eq_zero.mp hx).symm
+    have hB := part2 A v u hv hk hu huv
+    exact ⟨hB, part1 A v u hv hu huv hB, fun Y hY => uniq _ _ _ (part1 A v u hv hu huv hB) hY⟩

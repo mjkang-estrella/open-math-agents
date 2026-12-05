@@ -1,81 +1,64 @@
 import OMAStatements.S_mo_138509
-import Mathlib
-
-namespace OMA.S_mo_138509
-
-open Equiv Finset
-
-theorem usmul (ε : ℤˣ) (x : ZMod 2) : ε • x = x := by
-  rcases Int.units_eq_one_or ε with h | h <;> subst h
-  · simp
-  · have : (-1 : ZMod 2) = 1 := by decide
-    simp [Units.smul_def, this]
-
-theorem det_zero (V : Type) [Fintype V] [DecidableEq V] (A : Matrix V V (ZMod 2))
-    (hs : A.IsSymm) (hd : ∀ i, A i i = 0) (hodd : Odd (Fintype.card V)) : A.det = 0 := by
-  rw [Matrix.det_apply]
-  refine Finset.sum_involution (fun σ _ => σ⁻¹) ?_ ?_ (fun _ _ => Finset.mem_univ _)
-    (fun σ _ => inv_inv σ)
-  · intro σ _
-    have h1 : ∏ i, A (σ⁻¹ i) i = ∏ i, A (σ i) i := by
-      rw [← Equiv.prod_comp σ]
-      refine Finset.prod_congr rfl fun i _ => ?_
-      simp only [Equiv.Perm.inv_def, Equiv.symm_apply_apply]
-      have := congrFun (congrFun hs.eq (σ i)) i
-      simpa [Matrix.transpose_apply] using this
-    rw [usmul, usmul, h1]
-    exact CharTwo.add_self_eq_zero _
-  · intro σ _ hne heq
-    apply hne
-    have h2 : σ ^ 2 = 1 := by
-      rw [pow_two]; nth_rewrite 1 [← heq]; exact inv_mul_cancel σ
-    haveI : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-    have hnd : ¬ 2 ∣ Fintype.card V := by
-      intro h; exact (Nat.not_even_iff_odd.mpr hodd) (even_iff_two_dvd.mpr h)
-    obtain ⟨a, ha⟩ := Equiv.Perm.exists_fixed_point_of_prime (p := 2) (n := 1) hnd
-      (by simpa using h2)
-    rw [usmul]
-    exact Finset.prod_eq_zero (Finset.mem_univ a) (by rw [ha]; exact hd a)
-
-end OMA.S_mo_138509
 
 theorem OMA.solution : type_of% @OMA.S_mo_138509.main := by
-  classical
   intro V _ G h
+  classical
   by_contra hodd
   rw [Nat.not_even_iff_odd] at hodd
-  let A : Matrix V V (ZMod 2) := fun i j => if G.Adj i j then 1 else 0
-  have hdet : A.det = 0 := OMA.S_mo_138509.det_zero V A
-    (by
-      unfold Matrix.IsSymm
-      ext i j
-      have h' : G.Adj j i ↔ G.Adj i j := G.adj_comm j i
-      rw [Matrix.transpose_apply]
-      show (if G.Adj j i then (1 : ZMod 2) else 0) = if G.Adj i j then 1 else 0
-      simp only [h'])
-    (fun i => by simp [A])
-    hodd
-  obtain ⟨v, hv, hAv⟩ := (Matrix.exists_mulVec_eq_zero_iff (M := A)).mpr hdet
-  have hv1 : ∀ i, v i = 0 ∨ v i = 1 := fun i => by
-    generalize v i = x; revert x; decide
-  obtain ⟨ω, hω⟩ := h {i | v i = 1} (by
+  let _ : LinearOrder V := LinearOrder.lift' (Fintype.equivFin V) (Fintype.equivFin V).injective
+  let S : Matrix V V ℤ := Matrix.of fun i j => if G.Adj i j then (if i < j then 1 else -1) else 0
+  have hST : S.transpose = -S := by
+    ext i j
+    rw [Matrix.transpose_apply, Matrix.neg_apply]
+    simp only [S, Matrix.of_apply]
+    by_cases hij : G.Adj i j
+    · have hji : G.Adj j i := hij.symm
+      have hne : i ≠ j := G.ne_of_adj hij
+      rw [if_pos hji, if_pos hij]
+      rcases lt_or_gt_of_ne hne with hl | hl
+      · rw [if_neg (not_lt.mpr hl.le), if_pos hl]
+      · rw [if_pos hl, if_neg (not_lt.mpr hl.le)]; norm_num
+    · have hji : ¬ G.Adj j i := fun h' => hij h'.symm
+      rw [if_neg hji, if_neg hij, neg_zero]
+  have hdet : S.det = 0 := by
+    have := Matrix.det_transpose S
+    rw [hST, Matrix.det_neg, hodd.neg_one_pow] at this
+    linarith
+  let A : Matrix V V (ZMod 2) := (Int.castRingHom (ZMod 2)).mapMatrix S
+  have hA : A.det = 0 := by
+    simp only [A]
+    rw [← RingHom.map_det, hdet, map_zero]
+  obtain ⟨v, hv0, hv⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hA
+  let W : Set V := {x | v x ≠ 0}
+  have hW : W.Nonempty := by
     by_contra hne
-    apply hv
-    ext i
-    rcases hv1 i with h0 | h1
-    · simpa using h0
-    · exact absurd ⟨i, h1⟩ hne)
-  have := congrFun hAv ω
-  simp only [Matrix.mulVec, dotProduct, A, Pi.zero_apply] at this
-  have h3 : ∑ i, (if G.Adj ω i then (1 : ZMod 2) else 0) * v i
-      = ((Set.ncard {i | v i = 1 ∧ G.Adj ω i} : ℕ) : ZMod 2) := by
-    have hs : {i | v i = 1 ∧ G.Adj ω i} = ↑(Finset.univ.filter fun i => v i = 1 ∧ G.Adj ω i) := by
-      ext; simp
-    rw [hs, Set.ncard_coe_finset, Finset.cast_card, Finset.sum_filter]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rcases hv1 i with h0 | h1
-    · simp [h0]
-    · simp [h1]
-  rw [h3] at this
-  rw [ZMod.natCast_eq_zero_iff_even] at this
-  exact (Nat.not_even_iff_odd.mpr hω) this
+    apply hv0
+    funext x
+    by_contra hx
+    exact hne ⟨x, hx⟩
+  obtain ⟨ω, hω⟩ := h W hW
+  have hAe : ∀ x, A ω x = if G.Adj ω x then 1 else 0 := by
+    intro x
+    show (((S ω x : ℤ)) : ZMod 2) = _
+    simp only [S, Matrix.of_apply]
+    split_ifs <;> first | rfl | decide | simp
+  have e : ∀ x, A ω x * v x = if (x ∈ W ∧ G.Adj ω x) then 1 else 0 := by
+    intro x
+    rw [hAe]
+    have hv01 : v x = 0 ∨ v x = 1 := by
+      generalize v x = y
+      fin_cases y
+      · exact Or.inl rfl
+      · exact Or.inr rfl
+    simp only [W, Set.mem_setOf_eq]
+    rcases hv01 with h1 | h1 <;> by_cases ha : G.Adj ω x <;> simp [h1, ha]
+  have key : (Matrix.mulVec A v) ω = ((Set.ncard {x | x ∈ W ∧ G.Adj ω x} : ℕ) : ZMod 2) := by
+    simp only [Matrix.mulVec, dotProduct]
+    simp_rw [e]
+    rw [Finset.sum_boole]
+    have hs : {x | x ∈ W ∧ G.Adj ω x} = ↑(Finset.univ.filter (fun x => x ∈ W ∧ G.Adj ω x)) := by
+      ext x; simp
+    rw [hs, Set.ncard_coe_finset]
+  rw [hv, Pi.zero_apply] at key
+  have h0 := (ZMod.natCast_eq_zero_iff_even).mp key.symm
+  exact (Nat.not_even_iff_odd.mpr hω) h0

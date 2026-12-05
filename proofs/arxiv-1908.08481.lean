@@ -1,22 +1,18 @@
 import OMAStatements.S_arxiv_1908_08481
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_1908_08481.main := by
-  intro S _ rev s π ω _ _ hs _ _ _ _ _ _ _ hbalance hunbiased a b hab
-  induction hab with
-  | rel x y h =>
-    by_cases hxy : x = y
-    · subst hxy; rfl
-    have hb := hbalance x y hxy
-    rw [hunbiased x y] at hb
-    have hw : 0 < ω y (rev x) := by
-      rcases h with h | h
-      · rwa [hunbiased x y] at h
-      · exact h
-    have hsx : 0 < s (rev x) := (hs _).1
-    have hsy : 0 < s (rev y) := (hs _).1
-    rw [div_eq_div_iff hsx.ne' hsy.ne']
-    exact mul_left_cancel₀ hw.ne' (by linear_combination hb)
-  | refl x => rfl
-  | symm x y _ ih => exact ih.symm
-  | trans x y z _ _ ih1 ih2 => exact ih1.trans ih2
+  intro S _ rev s π ω _ _ hs _ _ _ hn _ _ _ hb hu a b h
+  induction h with
+  | rel a b h =>
+    by_cases he : a=b
+    · subst b
+      rfl
+    have hp : 0 < ω a (rev b) := h.elim id (fun hp => hu a b ▸ hp)
+    have heq := hb a b he
+    rw [← hu a b] at heq
+    apply (div_eq_div_iff (hs (rev a) |>.1.ne') (hs (rev b) |>.1.ne')).2
+    apply mul_left_cancel₀ hp.ne'
+    simpa only [mul_left_comm,mul_comm,mul_assoc] using heq
+  | refl => rfl
+  | symm _ _ _ ih => exact ih.symm
+  | trans _ _ _ _ _ ih₁ ih₂ => exact ih₁.trans ih₂

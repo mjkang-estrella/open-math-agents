@@ -1,14 +1,15 @@
 import OMAStatements.S_mo_322136
 import Mathlib
 
-open MeasureTheory in
+open MeasureTheory
+
 theorem OMA.solution : type_of% @OMA.S_mo_322136.main := by
   intro n hn
-  have hmp : MeasurePreserving (fun y : AddCircle (1 : ℝ) => n • y) volume volume :=
-    Measure.measurePreserving_zsmul volume hn
-  have hm : Measurable (fun x : AddCircle (1 : ℝ) => ((AddCircle.toCircle x : Circle) : ℂ)) :=
-    (continuous_subtype_val.comp (AddCircle.continuous_toCircle)).measurable
-  have : (fun x : AddCircle (1 : ℝ) => ((AddCircle.toCircle x ^ n : Circle) : ℂ)) =
-      (fun x : AddCircle (1 : ℝ) => ((AddCircle.toCircle x : Circle) : ℂ)) ∘ (fun y => n • y) := by
-    funext x; simp [AddCircle.toCircle_zsmul]
-  rw [this, ← Measure.map_map hm hmp.measurable, hmp.map_eq]
+  let f : AddCircle (1 : ℝ) → ℂ := fun x => AddCircle.toCircle x
+  have hf : Measurable f := (continuous_subtype_val.comp AddCircle.continuous_toCircle).measurable
+  have hp := Measure.measurePreserving_zsmul (volume : Measure (AddCircle (1 : ℝ))) hn
+  have heq : (fun x : AddCircle (1 : ℝ) => ((AddCircle.toCircle x ^ n : Circle) : ℂ)) =
+      f ∘ fun x => n • x := by
+    funext x
+    simp only [Function.comp_apply, f, AddCircle.toCircle_zsmul]
+  rw [heq, ← Measure.map_map hf hp.measurable, hp.map_eq]

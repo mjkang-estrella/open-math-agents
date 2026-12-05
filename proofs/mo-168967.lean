@@ -1,65 +1,45 @@
 import OMAStatements.S_mo_168967
-import Mathlib.Data.Fintype.Prod
-import Mathlib.Data.Fintype.Card
+import Mathlib
 
--- Collapse the two nonidentity elements of a three-element max monoid.
--- The map has a homomorphic section and a singleton identity-fiber kernel,
--- but its source has three elements while kernel × target has two.
+namespace OMA.X_mo_168967
 
-private inductive Three
-  | low | mid | high
-  deriving DecidableEq
+private instance (priority := 1100) maxMonoid (n : ℕ) : Monoid (Fin (n+1)) where
+  mul := max
+  one := 0
+  mul_assoc := max_assoc
+  one_mul x := max_eq_right (Fin.zero_le x)
+  mul_one x := max_eq_left (Fin.zero_le x)
+  npow k x := Nat.rec 0 (fun _ a => max a x) k
+  npow_zero _ := rfl
+  npow_succ _ _ := rfl
 
-private inductive Two
-  | low | high
-  deriving DecidableEq
+private def p : Fin 3 →* Fin 2 where
+  toFun x := if x = 0 then 0 else 1
+  map_one' := rfl
+  map_mul' := by decide +kernel
 
-private instance : Fintype Three where
-  elems := {.low, .mid, .high}
-  complete x := by cases x <;> simp
+private def s : Fin 2 →* Fin 3 where
+  toFun x := if x = 0 then 0 else 1
+  map_one' := rfl
+  map_mul' := by decide +kernel
 
-private instance : Fintype Two where
-  elems := {.low, .high}
-  complete x := by cases x <;> simp
+end OMA.X_mo_168967
 
-private abbrev threeMonoid : CommMonoid Three where
-  mul x y := if x = .low then y else if y = .low then x else
-    if x = .high ∨ y = .high then .high else .mid
-  one := .low
-  mul_assoc := by decide
-  one_mul := by decide
-  mul_one := by decide
-  mul_comm := by decide
-
-private abbrev twoMonoid : CommMonoid Two where
-  mul x y := if x = .low then y else .high
-  one := .low
-  mul_assoc := by decide
-  one_mul := by decide
-  mul_one := by decide
-  mul_comm := by decide
-
+open OMA.X_mo_168967 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_168967.main) := by
   intro h
-  let : CommMonoid Three := threeMonoid
-  let : CommMonoid Two := twoMonoid
-  let p : Three →* Two := {
-    toFun := fun x => if x = .low then .low else .high
-    map_one' := by decide
-    map_mul' := by decide
-  }
-  let s : Two →* Three := {
-    toFun := fun x => if x = .low then .low else .mid
-    map_one' := by decide
-    map_mul' := by decide
-  }
-  have hs : p.comp s = MonoidHom.id Two := by
-    ext x
-    cases x <;> rfl
-  obtain ⟨e⟩ := h Three Two p s hs
-  have hk : Fintype.card (MonoidHom.mker p) = 1 := by decide
-  have hm : Fintype.card Three = 3 := by decide
-  have hn : Fintype.card Two = 2 := by decide
-  have hc := Fintype.card_congr e
-  simp only [Fintype.card_prod, hk, hm, hn] at hc
-  exact (by decide : (3 : ℕ) ≠ 1 * 2) hc
+  have hs : p.comp s = MonoidHom.id (Fin 2) := by
+    apply MonoidHom.ext
+    decide +kernel
+  obtain ⟨e⟩ := h (Fin 3) (Fin 2) p s hs
+  have hk (x : MonoidHom.mker p) : x.val = 0 := by
+    have hx := MonoidHom.mem_mker.mp x.property
+    change p x.val = 0 at hx
+    have hzero : ∀ y : Fin 3, p y = 0 → y = 0 := by decide +kernel
+    exact hzero _ hx
+  letI : Unique (MonoidHom.mker p) :=
+    { default := 1
+      uniq x := Subtype.ext (hk x) }
+  have hc := Nat.card_congr e
+  rw [Nat.card_prod, Nat.card_unique (α := ↥(MonoidHom.mker p)), Nat.card_fin, Nat.card_fin] at hc
+  omega

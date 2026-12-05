@@ -1,13 +1,14 @@
 import OMAStatements.S_mo_371269
-import Mathlib
 
-open OMA.S_mo_371269
+namespace OMA.X_mo_371269
 
-open Polynomial IntermediateField in
-/-- The two-generator primitive element step, needing only the second generator separable
-(the proof of Mathlib's `Field.primitive_element_inf_aux`, with weaker hypotheses). -/
-theorem mo371269_aux {F E : Type} [Field F] [Infinite F] [Field E] [Algebra F E] (α β : E)
-    (hα : IsIntegral F α) (hβs : IsSeparable F β) : ∃ γ : E, F⟮α, β⟯ = F⟮γ⟯ := by
+open IntermediateField Polynomial
+
+/-- Primitive element for two generators when only the second one is separable
+(the argument of Mathlib's `Field.primitive_element_inf_aux`, which uses separability of
+the second generator only). -/
+theorem prim_two (F : Type) [Field F] [Infinite F] {E : Type} [Field E] [Algebra F E]
+    (α β : E) (hα : IsIntegral F α) (hβs : IsSeparable F β) : ∃ γ : E, F⟮α, β⟯ = F⟮γ⟯ := by
   have hβ := hβs.isIntegral
   let f := minpoly F α
   let g := minpoly F β
@@ -73,72 +74,62 @@ theorem mo371269_aux {F E : Type} [Field F] [Infinite F] [Field E] [Algebra F E]
       map_C, AdjoinSimple.algebraMap_gen, Polynomial.map_mul, map_X]
     congr
 
-open IntermediateField in
+end OMA.X_mo_371269
+
+open IntermediateField Polynomial in
 theorem OMA.solution : type_of% @OMA.S_mo_371269.main := by
-  intro M L K _ _ _ _ _ _ _ _ _ hsep ⟨a, ha⟩
-  have : FiniteDimensional M K := Module.Finite.trans L K
-  by_cases hfin : Finite M
+  intro M L K _ _ _ _ _ _ _ _ _ hsep ha
+  obtain ⟨a, ha⟩ := ha
+  have hfd : FiniteDimensional M K := Module.Finite.trans L K
+  rcases finite_or_infinite M with hfin | hinf
   · exact Field.exists_primitive_element_of_finite_bot M K
-  rw [not_finite_iff_infinite] at hfin
+  have halg : Algebra.IsAlgebraic M K := Algebra.IsAlgebraic.of_finite M K
+  let Ms := separableClosure M K
+  obtain ⟨c, hc⟩ := Field.exists_primitive_element M Ms
+  have hcMs : M⟮(c : K)⟯ = Ms := by
+    simpa only [lift_adjoin_simple, lift_top] using congr_arg lift hc
   let a' : K := algebraMap L K a
-  let Ks := separableClosure M K
-  obtain ⟨g, hg⟩ := Field.exists_primitive_element M Ks
-  let g' : K := g
-  have hgsep : IsSeparable M g' := mem_separableClosure_iff.1 g.2
-  have hKs : ∀ y : K, y ∈ Ks → y ∈ M⟮g'⟯ := by
+  have hcsep : IsSeparable M (c : K) := mem_separableClosure_iff.1 c.2
+  have ha'int : IsIntegral M a' := Algebra.IsIntegral.isIntegral a'
+  obtain ⟨γ, hγ⟩ := OMA.X_mo_371269.prim_two M a' (c : K) ha'int hcsep
+  refine ⟨γ, ?_⟩
+  rw [← hγ]
+  set E := M⟮a', (c : K)⟯ with hE
+  have hMsE : ∀ y ∈ Ms, y ∈ E := by
     intro y hy
-    have h1 : (⟨y, hy⟩ : Ks) ∈ M⟮g⟯ := by rw [hg]; trivial
-    have h2 : y ∈ (M⟮g⟯).map Ks.val := ⟨⟨y, hy⟩, h1, rfl⟩
-    rwa [adjoin_map, Set.image_singleton] at h2
-  let EL : IntermediateField L K := IntermediateField.adjoin L {g'}
-  have hall : ∀ x : K, x ∈ EL := by
-    intro x
-    have hs : IsSeparable EL x := (Algebra.IsSeparable.isSeparable L x).tower_top EL
-    let q := ringExpChar M
-    have : ExpChar K q := expChar_of_injective_algebraMap (algebraMap M K).injective q
-    have : ExpChar Ks q := (algebraMap Ks K).expChar (algebraMap Ks K).injective q
-    have : ExpChar EL q := (algebraMap EL K).expChar (algebraMap EL K).injective q
-    have hpi : IsPurelyInseparable Ks K := separableClosure.isPurelyInseparable M K
-    obtain ⟨n, hn⟩ := (isPurelyInseparable_iff_pow_mem Ks q).1 hpi x
-    have hmem : x ^ q ^ n ∈ EL := by
-      obtain ⟨z, hz⟩ := hn
-      have hz' : x ^ q ^ n ∈ Ks := by rw [← hz]; exact z.2
-      have h3 := hKs _ hz'
-      have h4 : M⟮g'⟯ ≤ EL.restrictScalars M := by
-        rw [adjoin_simple_le_iff]
-        exact mem_adjoin_simple_self L g'
-      exact h4 h3
-    have hp : x ∈ perfectClosure EL K :=
-      (mem_perfectClosure_iff_pow_mem q).2 ⟨n, ⟨⟨_, hmem⟩, rfl⟩⟩
-    have hsc : x ∈ separableClosure EL K := mem_separableClosure_iff.2 hs
-    have hbot : x ∈ (⊥ : IntermediateField EL K) := by
-      rw [← separableClosure_inf_perfectClosure]; exact ⟨hsc, hp⟩
-    obtain ⟨y, hy⟩ := mem_bot.1 hbot
-    rw [← hy]; exact y.2
-  -- every element of EL lies in M⟮a', g'⟯
-  have hLin : ∀ l : L, algebraMap L K l ∈ M⟮a', g'⟯ := by
-    intro l
-    have h1 : l ∈ M⟮a⟯ := by rw [ha]; trivial
-    let φ := IsScalarTower.toAlgHom M L K
-    have h2 : φ l ∈ (M⟮a⟯).map φ := ⟨l, h1, rfl⟩
-    rw [adjoin_map, Set.image_singleton] at h2
-    have h3 : M⟮φ a⟯ ≤ M⟮a', g'⟯ := by
-      rw [adjoin_simple_le_iff]; exact subset_adjoin M _ (Set.mem_insert _ _)
-    exact h3 h2
-  have hg'int : IsIntegral L g' := Algebra.IsIntegral.isIntegral g'
-  have htop : M⟮a', g'⟯ = ⊤ := by
-    rw [eq_top_iff]
-    intro x _
-    have hx : x ∈ (IntermediateField.adjoin L {g'}).toSubalgebra := hall x
-    rw [IntermediateField.adjoin_simple_toSubalgebra_of_isAlgebraic hg'int.isAlgebraic,
-      Algebra.adjoin_singleton_eq_range_aeval] at hx
-    obtain ⟨p, rfl⟩ := hx
-    show Polynomial.aeval g' p ∈ _
-    rw [Polynomial.aeval_eq_sum_range]
-    have hg'm : g' ∈ M⟮a', g'⟯ := subset_adjoin M _ (Set.mem_insert_of_mem _ (Set.mem_singleton _))
-    refine sum_mem (fun i _ => ?_)
-    rw [Algebra.smul_def]
-    exact mul_mem (hLin (p.coeff i)) (pow_mem hg'm i)
-  have hai : IsIntegral M a' := Algebra.IsIntegral.isIntegral a'
-  obtain ⟨γ, hγ⟩ := mo371269_aux a' g' hai hgsep
-  exact ⟨γ, hγ ▸ htop⟩
+    rw [← hcMs] at hy
+    exact (adjoin_simple_le_iff.2 (subset_adjoin M {a', (c : K)} (Set.mem_insert_of_mem a' rfl))) hy
+  have hLE : ∀ y : L, algebraMap L K y ∈ E := by
+    intro y
+    have hy : y ∈ M⟮a⟯ := ha ▸ mem_top
+    have hmap : (M⟮a⟯).map (IsScalarTower.toAlgHom M L K) = M⟮a'⟯ := by
+      rw [adjoin_map]; simp [a']
+    have h1 : algebraMap L K y ∈ M⟮a'⟯ := by
+      rw [← hmap]; exact ⟨y, hy, rfl⟩
+    exact (adjoin_simple_le_iff.2 (subset_adjoin M {a', (c : K)} (Set.mem_insert a' _))) h1
+  let φ : L →+* E :=
+    { toFun := fun y => ⟨algebraMap L K y, hLE y⟩
+      map_one' := Subtype.ext (map_one _)
+      map_mul' := fun x y => Subtype.ext (map_mul _ x y)
+      map_zero' := Subtype.ext (map_zero _)
+      map_add' := fun x y => Subtype.ext (map_add _ x y) }
+  have hφ : (algebraMap E K).comp φ = algebraMap L K := RingHom.ext fun _ => rfl
+  obtain ⟨q, hq⟩ := ExpChar.exists M
+  have hqMs : ExpChar Ms q := expChar_of_injective_algebraMap (algebraMap M Ms).injective q
+  have hqE : ExpChar E q := expChar_of_injective_algebraMap (algebraMap M E).injective q
+  rw [eq_top_iff]
+  intro x _
+  have hsepE : IsSeparable E x := by
+    have hp : ((minpoly L x).map φ).Separable :=
+      Polynomial.Separable.map (Algebra.IsSeparable.isSeparable L x)
+    have hroot : aeval x ((minpoly L x).map φ) = 0 := by
+      rw [aeval_def, eval₂_map, hφ, ← aeval_def, minpoly.aeval]
+    exact hp.of_dvd (minpoly.dvd E x hroot)
+  obtain ⟨n, y, hy⟩ := IsPurelyInseparable.pow_mem Ms q x
+  have hpow : ∃ n : ℕ, x ^ q ^ n ∈ (algebraMap E K).range :=
+    ⟨n, ⟨⟨x ^ q ^ n, hMsE _ (hy ▸ y.2)⟩, rfl⟩⟩
+  have hdeg := (minpoly.natSepDegree_eq_one_iff_pow_mem q).2 hpow
+  rw [hsepE.natSepDegree_eq_natDegree, minpoly.natDegree_eq_one_iff] at hdeg
+  obtain ⟨z, hz⟩ := hdeg
+  rw [← hz]
+  exact z.2

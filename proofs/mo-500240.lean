@@ -1,77 +1,46 @@
 import OMAStatements.S_mo_500240
-import Mathlib
 
-/-!
-Disproof. Take the four points `A = (5, 0)`, `B = (-3, 4)`, `C = (-3, -4)` and `D = (-4, 0)`.
-
-* All four lie in the closed disk of radius `5` about the origin, and `A, B, C` lie on its
-  boundary. No circle of radius `< 5` encloses `A, B, C`: with the weights `6, 5, 5`,
-  `6|A - c|² + 5|B - c|² + 5|C - c|² = 400 + 16|c|² ≥ 400`. So the circle of radius `5` about
-  the origin is a smallest enclosing circle.
-* The squared distances are `|AB|² = |AC|² = 80`, `|BC|² = 64`, `|AD|² = 81`,
-  `|BD|² = |CD|² = 17`. So the only pair at maximal distance is `{A, D}`, but `D` is at
-  distance `4` from the center, not on the circle.
--/
+namespace OMA.X_mo_500240
 
 open OMA.S_mo_500240
 
-namespace OMA.MO500240Disproof
+theorem sq_eq (p q : ℝ × ℝ) : edist2 p q = Real.sqrt ((p.1 - q.1) ^ 2 + (p.2 - q.2) ^ 2) := rfl
 
-theorem sqrt_le_of {x r : ℝ} (hr : 0 ≤ r) (h : x ≤ r ^ 2) : Real.sqrt x ≤ r :=
-  calc Real.sqrt x ≤ Real.sqrt (r ^ 2) := Real.sqrt_le_sqrt h
-    _ = r := Real.sqrt_sq hr
+end OMA.X_mo_500240
 
-theorem le_sqrt_of {a x : ℝ} (ha : 0 ≤ a) (h : a ^ 2 ≤ x) : a ≤ Real.sqrt x :=
-  calc a = Real.sqrt (a ^ 2) := (Real.sqrt_sq ha).symm
-    _ ≤ Real.sqrt x := Real.sqrt_le_sqrt h
-
-theorem sq_le_of {x r : ℝ} (hx : 0 ≤ x) (h : Real.sqrt x ≤ r) : x ≤ r ^ 2 := by
-  nlinarith [Real.mul_self_sqrt hx, Real.sqrt_nonneg x]
-
-theorem sq_eq_of {x r : ℝ} (hx : 0 ≤ x) (h : Real.sqrt x = r) : x = r ^ 2 := by
-  rw [← h, Real.sq_sqrt hx]
-
-theorem ge_of_le_sqrt {x a : ℝ} (hx : 0 ≤ x) (h : a ≤ Real.sqrt x) (ha : 0 ≤ a) :
-    a ^ 2 ≤ x := by
-  nlinarith [Real.mul_self_sqrt hx, Real.sqrt_nonneg x]
-
-end OMA.MO500240Disproof
-
-open OMA.MO500240Disproof in
-/-- The four points `(5, 0), (-3, 4), (-3, -4), (-4, 0)` contradict the conjecture. -/
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_500240.main) := by
   intro h
-  have hne : ({(5, 0), (-3, 4), (-3, -4), (-4, 0)} : Finset (ℝ × ℝ)).Nonempty :=
-    ⟨(5, 0), by simp⟩
-  have henc : Encloses ({(5, 0), (-3, 4), (-3, -4), (-4, 0)} : Finset (ℝ × ℝ)) (0, 0) 5 := by
-    intro p hp
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hp
-    rcases hp with rfl | rfl | rfl | rfl <;>
-      (unfold edist2; apply sqrt_le_of (by norm_num); norm_num)
-  have hsmall : IsSmallestEnclosing
-      ({(5, 0), (-3, 4), (-3, -4), (-4, 0)} : Finset (ℝ × ℝ)) (0, 0) 5 := by
-    refine ⟨henc, ?_⟩
-    intro c r hc
-    have hA := hc (5, 0) (by simp)
-    have hB := hc (-3, 4) (by simp)
-    have hC := hc (-3, -4) (by simp)
-    unfold edist2 at hA hB hC
-    have hr : 0 ≤ r := le_trans (Real.sqrt_nonneg _) hA
-    have hA2 := sq_le_of (by positivity) hA
-    have hB2 := sq_le_of (by positivity) hB
-    have hC2 := sq_le_of (by positivity) hC
-    nlinarith [sq_nonneg c.1, sq_nonneg c.2]
-  obtain ⟨p, hp, q, hq, hmax, hpc, hqc⟩ := h _ hne (0, 0) 5 hsmall
-  have hAD := hmax (5, 0) (by simp) (-4, 0) (by simp)
-  have h9 : (9 : ℝ) ≤ edist2 (5, 0) (-4, 0) := by
-    unfold edist2
-    apply le_sqrt_of (by norm_num)
-    norm_num
-  have hpq : (9 : ℝ) ≤ edist2 p q := le_trans h9 hAD
-  simp only [Finset.mem_insert, Finset.mem_singleton] at hp hq
-  unfold edist2 at hpc hqc hpq
-  rcases hp with rfl | rfl | rfl | rfl <;> rcases hq with rfl | rfl | rfl | rfl <;>
-    first
-    | (have h' := sq_eq_of (by positivity) hpc; norm_num at h'; done)
-    | (have h' := sq_eq_of (by positivity) hqc; norm_num at h'; done)
-    | (have h' := ge_of_le_sqrt (by positivity) hpq (by norm_num); norm_num at h'; done)
+  have key := h ({(5, 0), (-3, 4), (-3, -4), (-49 / 10, 0)} : Finset (ℝ × ℝ)) ⟨(5, 0), by simp⟩
+    (0, 0) 5 ⟨?_, ?_⟩
+  · obtain ⟨p, hp, q, hq, hmax, hpc, hqc⟩ := key
+    have hD := hmax (-49 / 10, 0) (by simp) (5, 0) (by simp)
+    simp only [OMA.X_mo_500240.sq_eq] at hD hpc hqc
+    have onC : ∀ x : ℝ × ℝ, x ∈ ({(5, 0), (-3, 4), (-3, -4), (-49 / 10, 0)} : Finset (ℝ × ℝ)) →
+        Real.sqrt ((x.1 - 0) ^ 2 + (x.2 - 0) ^ 2) = 5 →
+        x = (5, 0) ∨ x = (-3, 4) ∨ x = (-3, -4) := by
+      intro x hx he
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl | rfl | rfl
+      · simp
+      · simp
+      · simp
+      · exfalso
+        have : Real.sqrt ((-49 / 10 - 0 : ℝ) ^ 2 + (0 - 0) ^ 2) = 49 / 10 := by
+          rw [Real.sqrt_eq_iff_mul_self_eq] <;> norm_num
+        rw [this] at he; norm_num at he
+    have hD' : Real.sqrt ((-49 / 10 - 5 : ℝ) ^ 2 + (0 - 0) ^ 2) ≤
+        Real.sqrt ((p.1 - q.1) ^ 2 + (p.2 - q.2) ^ 2) := hD
+    rw [Real.sqrt_le_sqrt_iff (by positivity)] at hD'
+    rcases onC p hp hpc with rfl | rfl | rfl <;> rcases onC q hq hqc with rfl | rfl | rfl <;>
+      norm_num at hD'
+  · intro x hx
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+    simp only [OMA.X_mo_500240.sq_eq]
+    rw [Real.sqrt_le_left (by norm_num)]
+    rcases hx with rfl | rfl | rfl | rfl <;> norm_num
+  · intro c r hc
+    have h1 := hc (5, 0) (by simp)
+    have h2 := hc (-3, 4) (by simp)
+    have h3 := hc (-3, -4) (by simp)
+    simp only [OMA.X_mo_500240.sq_eq, Real.sqrt_le_iff] at h1 h2 h3
+    nlinarith [h1.1, h1.2, h2.2, h3.2, sq_nonneg c.1, sq_nonneg c.2]

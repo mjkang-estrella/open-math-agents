@@ -1,61 +1,62 @@
 import OMAStatements.S_mo_377575
 
-namespace OMA.P377575
+open Matrix Complex
+open scoped Matrix
 
-open Matrix
-
-theorem key (A Q U : Matrix (Fin 2) (Fin 2) ℂ) (hAT : A.transpose = A)
-    (hN : (A - Complex.I • 1) * (A - Complex.I • 1) = 0) (hQ : Q * Q.transpose = 1)
-    (hU : ∀ i j, j < i → U i j = 0) (hA : A = Q * U * Q.transpose) :
-    A - Complex.I • 1 = 0 := by
-  have hQ' : Q.transpose * Q = 1 := mul_eq_one_comm.1 hQ
-  have hU' : U = Q.transpose * A * Q := by
-    rw [hA]
-    calc U = (Q.transpose * Q) * U * (Q.transpose * Q) := by rw [hQ', one_mul, mul_one]
-      _ = Q.transpose * (Q * U * Q.transpose) * Q := by simp only [Matrix.mul_assoc]
-  have hUT : U.transpose = U := by
-    rw [hU', Matrix.transpose_mul, Matrix.transpose_mul, Matrix.transpose_transpose, hAT,
-      Matrix.mul_assoc]
-  have h10 : U 1 0 = 0 := hU 1 0 (by decide)
-  have h01 : U 0 1 = 0 := by
-    have := congrFun (congrFun hUT 1) 0
-    rw [Matrix.transpose_apply] at this
-    rw [this, h10]
-  set N := A - Complex.I • 1 with hNdef
-  have hM : Q.transpose * N * Q = U - Complex.I • 1 := by
-    rw [hNdef, Matrix.mul_sub, Matrix.sub_mul, ← hU', Matrix.mul_smul, Matrix.smul_mul,
-      Matrix.mul_one, hQ']
-  have hMM : (U - Complex.I • 1) * (U - Complex.I • 1) = 0 := by
-    rw [← hM]
-    calc Q.transpose * N * Q * (Q.transpose * N * Q)
-        = Q.transpose * N * (Q * Q.transpose) * N * Q := by simp only [Matrix.mul_assoc]
-      _ = 0 := by rw [hQ, Matrix.mul_one, Matrix.mul_assoc Q.transpose N N, hN]; simp
-  have e00 := congrFun (congrFun hMM 0) 0
-  have e11 := congrFun (congrFun hMM 1) 1
-  simp [Matrix.mul_apply, Fin.sum_univ_two, h01, h10] at e00 e11
-  have hM0 : U - Complex.I • 1 = 0 := by
-    ext i j
-    fin_cases i <;> fin_cases j <;> simp [h01, h10, sub_eq_zero.1 e00, sub_eq_zero.1 e11]
-  have : N = Q * (Q.transpose * N * Q) * Q.transpose := by
-    calc N = (Q * Q.transpose) * N * (Q * Q.transpose) := by rw [hQ, one_mul, mul_one]
-      _ = Q * (Q.transpose * N * Q) * Q.transpose := by simp only [Matrix.mul_assoc]
-  rw [this, hM, hM0]
-  simp
-
-end OMA.P377575
-
-open OMA.P377575 in
 theorem OMA.solution : type_of% @OMA.S_mo_377575.main := by
-  rintro ⟨Q, U, hQ, hU, hA⟩
-  have hAT : (!![2 * Complex.I, 1; 1, 0] : Matrix (Fin 2) (Fin 2) ℂ).transpose =
-      !![2 * Complex.I, 1; 1, 0] := by
+  rintro ⟨Q, U, hQ, htri, he⟩
+  let A : Matrix (Fin 2) (Fin 2) ℂ := !![2 * Complex.I, 1; 1, 0]
+  let D : Matrix (Fin 2) (Fin 2) ℂ := Complex.I • (1 : Matrix (Fin 2) (Fin 2) ℂ)
+  let B := A - D
+  let N := U - D
+  change A = Q * U * Q.transpose at he
+  have hQt : Q.transpose * Q = 1 := mul_eq_one_comm.mp hQ
+  have hU : Q.transpose * A * Q = U := by
+    rw [he]
+    calc
+      _ = (Q.transpose * Q) * U * (Q.transpose * Q) := by noncomm_ring
+      _ = U := by simp [hQt]
+  have hAs : A.transpose = A := by
     ext i j
     fin_cases i <;> fin_cases j <;> rfl
-  have hN : (!![2 * Complex.I, 1; 1, 0] - Complex.I • 1 : Matrix (Fin 2) (Fin 2) ℂ) *
-      (!![2 * Complex.I, 1; 1, 0] - Complex.I • 1) = 0 := by
+  have hUs : U.transpose = U := by
+    rw [← hU, Matrix.transpose_mul, Matrix.transpose_mul, Matrix.transpose_transpose, hAs, Matrix.mul_assoc]
+  have h10 : U 1 0 = 0 := htri 1 0 (by decide)
+  have h01 : U 0 1 = 0 := by
+    have hh := congrFun (congrFun hUs 1) 0
+    exact hh.trans h10
+  have hD : Q.transpose * D * Q = D := by
+    simp [D, hQt]
+  have hN : N = Q.transpose * B * Q := by
+    simp only [N, B, Matrix.mul_sub, Matrix.sub_mul, hU, hD]
+  have hB2 : B * B = 0 := by
     ext i j
-    fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring_nf <;>
-      simp [Complex.I_sq]
-  have h := key _ Q U hAT hN hQ hU hA
-  have := congrFun (congrFun h 0) 1
-  simp at this
+    fin_cases i <;> fin_cases j <;>
+      norm_num [B, D, A, Matrix.mul_apply, Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply,
+        Fin.sum_univ_two, smul_eq_mul, Complex.I_mul_I] <;> ring_nf <;> norm_num [Complex.I_sq]
+  have hN2 : N * N = 0 := by
+    rw [hN]
+    calc
+      _ = Q.transpose * B * (Q * Q.transpose) * B * Q := by noncomm_ring
+      _ = Q.transpose * (B * B) * Q := by rw [hQ, mul_one]; noncomm_ring
+      _ = 0 := by simp [hB2]
+  have hN01 : N 0 1 = 0 := by simp [N, D, h01]
+  have hN10 : N 1 0 = 0 := by simp [N, D, h10]
+  have hN00 : N 0 0 = 0 := by
+    have hh := congrFun (congrFun hN2 0) 0
+    have hn : N 0 0 * N 0 0 = 0 := by simpa [Matrix.mul_apply, Fin.sum_univ_two, hN01] using hh
+    exact mul_self_eq_zero.mp hn
+  have hN11 : N 1 1 = 0 := by
+    have hh := congrFun (congrFun hN2 1) 1
+    have hn : N 1 1 * N 1 1 = 0 := by simpa [Matrix.mul_apply, Fin.sum_univ_two, hN10] using hh
+    exact mul_self_eq_zero.mp hn
+  have hNz : N = 0 := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> simp [hN00, hN01, hN10, hN11]
+  have hUD : U = D := sub_eq_zero.mp hNz
+  rw [hUD] at he
+  have hright : Q * D * Q.transpose = D := by
+    simp [D, hQ]
+  rw [hright] at he
+  have hh := congrFun (congrFun he 0) 1
+  norm_num [A, D, Matrix.one_apply] at hh

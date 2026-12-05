@@ -1,128 +1,114 @@
 import OMAStatements.S_mo_207096
-import Mathlib
 
-namespace OMA.Aux207096
-
-open OMA.S_mo_207096
+open Set Finset OMA.S_mo_207096
 open scoped Pointwise
 
-theorem np_of {n : ℕ} {A : Finset (Fin n → ℕ)} {ι : Type} (t : Finset ι) (w : ι → ℚ)
-    (z : ι → Fin n → ℕ) (hw : ∀ i ∈ t, 0 ≤ w i) (hz : ∀ i ∈ t, z i ∈ A)
-    (h1 : ∑ i ∈ t, w i = 1) (v : Fin n → ℚ) (hv0 : ∀ j, 0 ≤ v j)
-    (hv : ∀ j, ∑ i ∈ t, w i * (z i j : ℚ) ≤ v j) : v ∈ NP A := by
-  classical
-  refine ⟨hv0, fun a => ∑ i ∈ t.filter (fun i => z i = a), w i, ?_, ?_, ?_⟩
-  · intro a _
-    exact Finset.sum_nonneg (fun i hi => hw i (Finset.mem_filter.mp hi).1)
-  · rw [Finset.sum_fiberwise_of_maps_to hz w]; exact h1
-  · intro j
-    have key : ∑ a ∈ A, (∑ i ∈ t.filter (fun i => z i = a), w i) * (a j : ℚ)
-        = ∑ i ∈ t, w i * (z i j : ℚ) := by
-      rw [← Finset.sum_fiberwise_of_maps_to hz (fun i => w i * (z i j : ℚ))]
-      refine Finset.sum_congr rfl (fun a _ => ?_)
-      rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl (fun i hi => ?_)
-      rw [(Finset.mem_filter.mp hi).2]
-    rw [key]; exact hv j
+namespace OMA.X_mo_207096
 
-theorem np_add {n : ℕ} (A B : Finset (Fin n → ℕ)) : NP (A + B) = NP A + NP B := by
+private def liftNat (n : ℕ) : (Fin n → ℕ) ↪ (Fin n → ℚ) :=
+  ⟨fun x i => (x i : ℚ), fun x y h => funext fun i => by
+    have he := congrFun h i
+    change (x i : ℚ) = (y i : ℚ) at he
+    exact_mod_cast he⟩
+
+private lemma liftNat_add {n : ℕ} (x y : Fin n → ℕ) :
+    liftNat n (x + y) = liftNat n x + liftNat n y := by
+  funext i
+  exact Nat.cast_add _ _
+
+private lemma hull_eq {n : ℕ} (A : Finset (Fin n → ℕ)) :
+    NP A = convexHull ℚ (↑(A.map (liftNat n)) : Set (Fin n → ℚ)) + Set.Ici 0 := by
   classical
+  let e := liftNat n
+  change NP A = convexHull ℚ (↑(A.map e) : Set (Fin n → ℚ)) + Set.Ici 0
+  have hcast (w : (Fin n → ℕ) → ℚ) (j : Fin n) :
+      (∑ a ∈ A, w a • e a) j = ∑ a ∈ A, w a * (a j : ℚ) := by
+    rw [Finset.sum_apply]
+    rfl
   ext v
-  rw [Set.mem_add]
   constructor
-  · rintro ⟨hv0, e, he0, he1, hev⟩
-    have hdec : ∀ g ∈ A + B, ∃ a b, a ∈ A ∧ b ∈ B ∧ a + b = g := by
-      intro g hg
-      obtain ⟨a, ha, b, hb, h⟩ := Finset.mem_add.mp hg
-      exact ⟨a, b, ha, hb, h⟩
-    choose! α β hα hβ hαβ using hdec
-    have hx0 : ∀ j, 0 ≤ ∑ g ∈ A + B, e g * (α g j : ℚ) := fun j =>
-      Finset.sum_nonneg (fun g hg => mul_nonneg (he0 g hg) (Nat.cast_nonneg _))
-    have hy0 : ∀ j, 0 ≤ ∑ g ∈ A + B, e g * (β g j : ℚ) := fun j =>
-      Finset.sum_nonneg (fun g hg => mul_nonneg (he0 g hg) (Nat.cast_nonneg _))
-    have key : ∀ j, ∑ g ∈ A + B, e g * (β g j : ℚ)
-        ≤ v j - ∑ g ∈ A + B, e g * (α g j : ℚ) := by
+  · rintro ⟨hv, c, hc, hsum, hle⟩
+    let x := ∑ a ∈ A, c a • e a
+    refine ⟨x, Finset.mem_convexHull'.mpr ?_, v - x, ?_, add_sub_cancel _ _⟩
+    · let w := Function.extend e c (fun _ => 0)
+      have he (a : Fin n → ℕ) : w (e a) = c a := e.injective.extend_apply _ _ _
+      refine ⟨w, ?_, ?_, ?_⟩
+      · intro y hy
+        obtain ⟨a, ha, rfl⟩ := mem_map.mp hy
+        rw [he]
+        exact hc a ha
+      · rw [sum_map]
+        simpa only [he] using hsum
+      · rw [sum_map]
+        simp only [he, x]
+    · change 0 ≤ v - x
       intro j
-      have h2 : ∑ g ∈ A + B, e g * (g j : ℚ)
-          = ∑ g ∈ A + B, e g * (α g j : ℚ) + ∑ g ∈ A + B, e g * (β g j : ℚ) := by
-        rw [← Finset.sum_add_distrib]
-        refine Finset.sum_congr rfl (fun g hg => ?_)
-        have h3 := congrFun (hαβ g hg) j
-        simp only [Pi.add_apply] at h3
-        rw [← h3]; push_cast; ring
-      have h4 := hev j
-      linarith
-    refine ⟨fun j => ∑ g ∈ A + B, e g * (α g j : ℚ), ?_,
-      fun j => v j - ∑ g ∈ A + B, e g * (α g j : ℚ), ?_, ?_⟩
-    · exact np_of (A + B) e α he0 hα he1 _ hx0 (fun j => le_rfl)
-    · exact np_of (A + B) e β he0 hβ he1 _ (fun j => le_trans (hy0 j) (key j)) key
-    · ext j; simp only [Pi.add_apply]; ring
-  · rintro ⟨x, ⟨hx0, c, hc0, hc1, hcx⟩, y, ⟨hy0, d, hd0, hd1, hdy⟩, rfl⟩
-    refine np_of (A ×ˢ B) (fun p => c p.1 * d p.2) (fun p => p.1 + p.2) ?_ ?_ ?_ (x + y)
-      (fun j => add_nonneg (hx0 j) (hy0 j)) ?_
-    · intro p hp
-      rw [Finset.mem_product] at hp
-      exact mul_nonneg (hc0 _ hp.1) (hd0 _ hp.2)
-    · intro p hp
-      rw [Finset.mem_product] at hp
-      exact Finset.add_mem_add hp.1 hp.2
-    · rw [Finset.sum_product]
-      simp only [← Finset.mul_sum, hd1, mul_one]
-      exact hc1
-    · intro j
-      rw [Finset.sum_product]
-      have e1 : ∀ a b : Fin n → ℕ, c a * d b * (((a + b) j : ℕ) : ℚ)
-          = (c a * (a j : ℚ)) * d b + c a * (d b * (b j : ℚ)) := by
-        intro a b; simp only [Pi.add_apply]; push_cast; ring
-      have key : ∑ a ∈ A, ∑ b ∈ B, c a * d b * (((a + b) j : ℕ) : ℚ)
-          = ∑ a ∈ A, c a * (a j : ℚ) + ∑ b ∈ B, d b * (b j : ℚ) := by
-        calc ∑ a ∈ A, ∑ b ∈ B, c a * d b * (((a + b) j : ℕ) : ℚ)
-            = ∑ a ∈ A, ((c a * (a j : ℚ)) * ∑ b ∈ B, d b
-                + c a * ∑ b ∈ B, d b * (b j : ℚ)) := by
-              refine Finset.sum_congr rfl (fun a _ => ?_)
-              rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-              exact Finset.sum_congr rfl (fun b _ => e1 a b)
-          _ = ∑ a ∈ A, c a * (a j : ℚ) + ∑ b ∈ B, d b * (b j : ℚ) := by
-              simp only [Finset.sum_add_distrib, hd1, mul_one, ← Finset.sum_mul, hc1, one_mul]
-      have h5 := add_le_add (hcx j) (hdy j)
-      rw [← key] at h5
-      exact h5
+      change 0 ≤ v j - x j
+      rw [sub_nonneg]
+      change (∑ a ∈ A, c a • e a) j ≤ v j
+      rw [hcast]
+      exact hle j
+  · rintro ⟨x, hx, u, hu, rfl⟩
+    change 0 ≤ u at hu
+    obtain ⟨w, hw, hsum, he⟩ := Finset.mem_convexHull'.mp hx
+    rw [sum_map] at hsum he
+    have hweights (a : Fin n → ℕ) (ha : a ∈ A) : 0 ≤ w (e a) :=
+      hw _ (mem_map.mpr ⟨a, ha, rfl⟩)
+    have hnonneg (j : Fin n) : 0 ≤ x j := by
+      rw [← he, hcast]
+      exact sum_nonneg fun a ha => mul_nonneg (hweights a ha) (Nat.cast_nonneg _)
+    refine ⟨fun j => add_nonneg (hnonneg j) (hu j), w ∘ e, hweights, hsum, fun j => ?_⟩
+    rw [← hcast]
+    change (∑ a ∈ A, w (e a) • e a) j ≤ x j + u j
+    rw [he]
+    exact le_add_of_nonneg_right (hu j)
 
-theorem np_convex {n : ℕ} {A : Finset (Fin n → ℕ)} {x y : Fin n → ℚ} (hx : x ∈ NP A)
-    (hy : y ∈ NP A) (s t : ℚ) (hs : 0 ≤ s) (ht : 0 ≤ t) (hst : s + t = 1) :
-    s • x + t • y ∈ NP A := by
-  obtain ⟨hx0, c, hc0, hc1, hcx⟩ := hx
-  obtain ⟨hy0, d, hd0, hd1, hdy⟩ := hy
-  refine ⟨fun j => ?_, fun a => s * c a + t * d a, fun a ha => ?_, ?_, fun j => ?_⟩
-  · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    exact add_nonneg (mul_nonneg hs (hx0 j)) (mul_nonneg ht (hy0 j))
-  · exact add_nonneg (mul_nonneg hs (hc0 a ha)) (mul_nonneg ht (hd0 a ha))
-  · rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, hc1, hd1]; linarith
-  · have key : ∑ a ∈ A, (s * c a + t * d a) * (a j : ℚ)
-        = s * ∑ a ∈ A, c a * (a j : ℚ) + t * ∑ a ∈ A, d a * (a j : ℚ) := by
-      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl (fun a _ => by ring)
-    rw [key]
-    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    exact add_le_add (mul_le_mul_of_nonneg_left (hcx j) hs) (mul_le_mul_of_nonneg_left (hdy j) ht)
+private lemma generators_add {n : ℕ} (A B : Finset (Fin n → ℕ)) :
+    (↑((A + B).map (liftNat n)) : Set (Fin n → ℚ)) =
+      (↑(A.map (liftNat n)) : Set (Fin n → ℚ)) + ↑(B.map (liftNat n)) := by
+  ext v
+  constructor
+  · intro hv
+    obtain ⟨u, hu, rfl⟩ := Finset.mem_map.mp hv
+    obtain ⟨a, ha, b, hb, rfl⟩ := Finset.mem_add.mp hu
+    exact ⟨_, Finset.mem_map.mpr ⟨a, ha, rfl⟩, _, Finset.mem_map.mpr ⟨b, hb, rfl⟩,
+      (liftNat_add a b).symm⟩
+  · rintro ⟨x, hx, y, hy, rfl⟩
+    obtain ⟨a, ha, rfl⟩ := Finset.mem_map.mp hx
+    obtain ⟨b, hb, rfl⟩ := Finset.mem_map.mp hy
+    exact Finset.mem_map.mpr ⟨a + b, Finset.mem_add.mpr ⟨a, ha, b, hb, rfl⟩, liftNat_add a b⟩
 
-end OMA.Aux207096
+private lemma polyhedron_add {n : ℕ} (A B : Finset (Fin n → ℕ)) :
+    NP (A + B) = NP A + NP B := by
+  have hc : (Set.Ici 0 : Set (Fin n → ℚ)) + Set.Ici 0 = Set.Ici 0 := by
+    ext v
+    constructor
+    · rintro ⟨a, ha, b, hb, rfl⟩
+      change 0 ≤ a at ha
+      change 0 ≤ b at hb
+      change 0 ≤ a + b
+      exact add_nonneg ha hb
+    · intro hv
+      exact ⟨v, hv, 0, by simp, add_zero v⟩
+  simp only [hull_eq, generators_add, convexHull_add]
+  rw [add_add_add_comm (convexHull ℚ _) (Set.Ici 0), hc]
 
-open OMA.S_mo_207096 OMA.Aux207096 in
-open scoped Pointwise in
+end OMA.X_mo_207096
+
+open OMA.X_mo_207096
+
 theorem OMA.solution : type_of% @OMA.S_mo_207096.main := by
   intro n A B
-  rw [np_add, np_add, np_add, np_add]
+  have cv (D : Finset (Fin n → ℕ)) : Convex ℚ (NP D) := by
+    rw [hull_eq]
+    exact (convex_convexHull _ _).add (convex_Ici _)
+  have htwo (D : Finset (Fin n → ℕ)) : NP D + NP D = (2 : ℚ) • NP D := by
+    simpa only [one_smul, one_add_one_eq_two] using ((cv D).add_smul (p := 1) (q := 1) zero_le_one zero_le_one).symm
+  have hthree : NP B + NP B + NP B = (3 : ℚ) • NP B := by
+    rw [htwo]
+    simpa only [one_smul, show (2 : ℚ) + 1 = 3 by norm_num] using ((cv B).add_smul (p := 2) (q := 1) (by norm_num) zero_le_one).symm
+  simp only [polyhedron_add]
+  rw [hthree, htwo]
   ext v
-  simp only [Set.mem_add]
-  constructor
-  · rintro ⟨p, ⟨x1, h1, x2, h2, rfl⟩, q, ⟨r, ⟨y1, k1, y2, k2, rfl⟩, y3, k3, rfl⟩, rfl⟩
-    refine ⟨(1 / 2 : ℚ) • x1 + (1 / 2 : ℚ) • x2,
-      np_convex h1 h2 _ _ (by norm_num) (by norm_num) (by norm_num),
-      (1 / 3 : ℚ) • y1 + (2 / 3 : ℚ) • ((1 / 2 : ℚ) • y2 + (1 / 2 : ℚ) • y3),
-      np_convex k1 (np_convex k2 k3 _ _ (by norm_num) (by norm_num) (by norm_num)) _ _
-        (by norm_num) (by norm_num) (by norm_num), ?_⟩
-    ext j; simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]; ring
-  · rintro ⟨x, hx, y, hy, rfl⟩
-    refine ⟨x + x, ⟨x, hx, x, hx, rfl⟩, y + y + y, ⟨y + y, ⟨y, hy, y, hy, rfl⟩, y, hy, rfl⟩, ?_⟩
-    ext j; simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]; ring
+  exact ⟨fun ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, h⟩ => ⟨x, hx, y, hy, h.symm⟩,
+    fun ⟨x, hx, y, hy, h⟩ => ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, h.symm⟩⟩

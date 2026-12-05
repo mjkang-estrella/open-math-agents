@@ -1,15 +1,19 @@
 import OMAStatements.S_mo_499078
-import Mathlib
+
+/-!
+If `f x + ι x = f y + ι y` then `ι x - ι y = f y - f x`, so for every seminorm
+`p j (ι x - ι y) = p j (f x - f y) ≤ k * p j (ι x - ι y)`, and `k < 1` forces
+`p j (ι x - ι y) = 0` for all `j`; the separation hypothesis then gives `x = y`.
+-/
 
 theorem OMA.solution : type_of% @OMA.S_mo_499078.main := by
-  intro 𝕜 X Y J _ _ _ _ _ _ _ _ _ _ _ f ι _ _ p _ hsep k _ hk hbound x y hxy
+  intro 𝕜 X Y J _ _ _ _ _ _ _ _ _ _ _ f ι _ _ p _ hsep k hk0 hk1 hcon x y hxy
   by_contra hne
   obtain ⟨j, hj⟩ := hsep x y hne
-  change f x + ι x = f y + ι y at hxy
-  have hd : f x - f y = -(ι x - ι y) := by
+  have h1 : f x - f y = -(ι x - ι y) := by
+    have : f x + ι x = f y + ι y := hxy
     rw [neg_sub]
-    apply sub_eq_sub_iff_add_eq_add.mpr
-    simpa only [add_comm, add_left_comm, add_assoc] using hxy
-  have h := hbound j x y
-  rw [hd, map_neg_eq_map] at h
+    rw [sub_eq_sub_iff_add_eq_add, this, add_comm]
+  have h2 := hcon j x y
+  rw [h1, map_neg_eq_map] at h2
   nlinarith

@@ -1,132 +1,99 @@
 import OMAStatements.S_mo_180758
 import Mathlib
 
-theorem OMA.mo180758_key1 (p q β : ℝ) (h : ∀ t : ℝ, 0 < t → 0 ≤ p + 2 * β * t + q * t ^ 2) :
-    0 ≤ p := by
-  by_contra hp
-  have hp' : p < 0 := not_le.mp hp
-  set K : ℝ := 2 * |β| + |q| + 1 with hK
-  have hKpos : 0 < K := by positivity
-  set t : ℝ := (-p) / (K + (-p)) with ht
-  have hden : 0 < K + (-p) := by linarith
-  have ht0 : 0 < t := div_pos (by linarith) hden
-  have ht1 : t < 1 := by rw [ht, div_lt_one hden]; linarith
-  have htK : t * K < -p := by
-    rw [ht, div_mul_eq_mul_div, div_lt_iff₀ hden]
-    nlinarith
-  have h1 : β * t ≤ |β| * t := mul_le_mul_of_nonneg_right (le_abs_self β) ht0.le
-  have h2 : q * t ^ 2 ≤ |q| * t := by
-    have h3 : q * t ^ 2 ≤ |q| * t ^ 2 := mul_le_mul_of_nonneg_right (le_abs_self q) (sq_nonneg t)
-    have h4 : |q| * t ^ 2 ≤ |q| * t := by
-      apply mul_le_mul_of_nonneg_left _ (abs_nonneg q)
-      nlinarith
-    linarith
-  have h5 := h t ht0
-  have h6 : t * K = 2 * |β| * t + |q| * t + t := by rw [hK]; ring
-  nlinarith
+open Set Matrix
+open OMA.S_mo_180758
 
-theorem OMA.mo180758_real (a c m1 m2 : ℝ)
-    (H : ∀ p q : ℝ, 0 ≤ a * (p ^ 2 + q ^ 2) + c * ((p ^ 2 - q ^ 2) ^ 2 + (2 * p * q) ^ 2)
-      + 2 * ((p * (p ^ 2 - q ^ 2) + q * (2 * p * q)) * m1
-        - (p * (2 * p * q) - q * (p ^ 2 - q ^ 2)) * m2)) :
-    ∀ u1 u2 w1 w2 : ℝ, 0 ≤ a * (u1 ^ 2 + u2 ^ 2) + c * (w1 ^ 2 + w2 ^ 2)
-      + 2 * ((u1 * w1 + u2 * w2) * m1 - (u1 * w2 - u2 * w1) * m2) := by
-  have G : ∀ p q : ℝ, 0 < p ^ 2 + q ^ 2 →
-      0 ≤ a + 2 * (p * m1 - q * m2) + c * (p ^ 2 + q ^ 2) := by
-    intro p q hN
-    have h := H p q
-    have e : a * (p ^ 2 + q ^ 2) + c * ((p ^ 2 - q ^ 2) ^ 2 + (2 * p * q) ^ 2)
-      + 2 * ((p * (p ^ 2 - q ^ 2) + q * (2 * p * q)) * m1
-        - (p * (2 * p * q) - q * (p ^ 2 - q ^ 2)) * m2)
-        = (p ^ 2 + q ^ 2) * (a + 2 * (p * m1 - q * m2) + c * (p ^ 2 + q ^ 2)) := by ring
-    rw [e] at h
-    exact (mul_nonneg_iff_of_pos_left hN).mp h
-  have ha : 0 ≤ a := by
-    apply OMA.mo180758_key1 a c m1
-    intro t ht
-    have := G t 0 (by positivity)
-    linarith
-  have hc : 0 ≤ c := by
-    apply OMA.mo180758_key1 c a m1
-    intro s hs
-    have h := G (1 / s) 0 (by positivity)
-    have e : c + 2 * m1 * s + a * s ^ 2
-        = s ^ 2 * (a + 2 * (1 / s * m1 - 0 * m2) + c * ((1 / s) ^ 2 + 0 ^ 2)) := by
-      field_simp
-      ring
-    rw [e]
-    exact mul_nonneg (sq_nonneg s) h
-  intro u1 u2 w1 w2
-  by_cases hu : u1 ^ 2 + u2 ^ 2 = 0
-  · have h1 : u1 = 0 := by nlinarith [sq_nonneg u1, sq_nonneg u2]
-    have h2 : u2 = 0 := by nlinarith [sq_nonneg u1, sq_nonneg u2]
-    subst h1 h2
-    have : 0 ≤ c * (w1 ^ 2 + w2 ^ 2) := mul_nonneg hc (by positivity)
-    simpa using this
-  · have hN : 0 < u1 ^ 2 + u2 ^ 2 := lt_of_le_of_ne (by positivity) (Ne.symm hu)
-    by_cases hw : w1 ^ 2 + w2 ^ 2 = 0
-    · have h1 : w1 = 0 := by nlinarith [sq_nonneg w1, sq_nonneg w2]
-      have h2 : w2 = 0 := by nlinarith [sq_nonneg w1, sq_nonneg w2]
-      subst h1 h2
-      have : 0 ≤ a * (u1 ^ 2 + u2 ^ 2) := mul_nonneg ha hN.le
-      simpa using this
-    · have hW : 0 < w1 ^ 2 + w2 ^ 2 := lt_of_le_of_ne (by positivity) (Ne.symm hw)
-      set N : ℝ := u1 ^ 2 + u2 ^ 2 with hNdef
-      have hpq : ((u1 * w1 + u2 * w2) / N) ^ 2 + ((u1 * w2 - u2 * w1) / N) ^ 2
-          = (w1 ^ 2 + w2 ^ 2) / N := by
-        field_simp
-        rw [hNdef]
-        ring
-      have h := G ((u1 * w1 + u2 * w2) / N) ((u1 * w2 - u2 * w1) / N)
-        (by rw [hpq]; exact div_pos hW hN)
-      rw [hpq] at h
-      have e : a * N + c * (w1 ^ 2 + w2 ^ 2)
-          + 2 * ((u1 * w1 + u2 * w2) * m1 - (u1 * w2 - u2 * w1) * m2)
-          = N * (a + 2 * ((u1 * w1 + u2 * w2) / N * m1 - (u1 * w2 - u2 * w1) / N * m2)
-            + c * ((w1 ^ 2 + w2 ^ 2) / N)) := by
-        field_simp
-        ring
-      rw [e]
-      exact mul_nonneg hN.le h
+namespace OMA.X_mo_180758
 
-open OMA.S_mo_180758 in
+private theorem scale_form (M : Matrix (Fin 2) (Fin 2) ℂ) (c : ℂ) (x : Fin 2 → ℂ) :
+    Form M (c • x) = Complex.normSq c * Form M x := by
+  simp [Form, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Complex.normSq_apply,
+    Pi.smul_apply, smul_eq_mul, Complex.mul_re, Complex.mul_im]
+  ring
+
+private theorem dense_nonzero : Dense {x : Fin 2 → ℂ | ∀ i, x i ≠ 0} := by
+  intro x
+  rw [Metric.mem_closure_iff]
+  intro ε hε
+  let y (i : Fin 2) : ℂ := if x i = 0 then ((ε/2 : ℝ) : ℂ) else x i
+  have hhalf : 0 < ε / 2 := half_pos hε
+  have hy : ∀ i, y i ≠ 0 := by
+    intro i
+    unfold y
+    split
+    · exact Complex.ofReal_ne_zero.mpr hhalf.ne'
+    · assumption
+  refine ⟨y, hy, ?_⟩
+  apply (dist_pi_lt_iff hε).mpr
+  intro i
+  by_cases hi : x i = 0
+  · simp [y, hi, abs_of_pos hε]
+    linarith
+  · simp [y, hi, hε]
+
+end OMA.X_mo_180758
+
+open OMA.X_mo_180758 in
 theorem OMA.solution : type_of% @OMA.S_mo_180758.main := by
-  refine ⟨?_, ?_⟩
-  · intro M hM
-    refine ⟨?_, fun h z => h _⟩
-    intro H x
-    have h10 : M 1 0 = star (M 0 1) := (hM.apply 1 0).symm
-    have formula : ∀ x : Fin 2 → ℂ, Form M x
-        = (M 0 0).re * ((x 0).re ^ 2 + (x 0).im ^ 2) + (M 1 1).re * ((x 1).re ^ 2 + (x 1).im ^ 2)
-          + 2 * (((x 0).re * (x 1).re + (x 0).im * (x 1).im) * (M 0 1).re
-            - ((x 0).re * (x 1).im - (x 0).im * (x 1).re) * (M 0 1).im) := by
-      intro x
-      simp only [Form, Matrix.mulVec, dotProduct, Fin.sum_univ_two, h10, Pi.star_apply,
-        Complex.star_def, Complex.add_re, Complex.mul_re, Complex.mul_im, Complex.conj_re,
-        Complex.conj_im, Complex.add_im]
-      ring
-    rw [formula]
-    apply OMA.mo180758_real (M 0 0).re (M 1 1).re (M 0 1).re (M 0 1).im
-    intro p q
-    have h := H ⟨p, q⟩
-    rw [formula] at h
-    have e2 : ∀ w : ℂ, w ^ (1 + 1) = w * w := fun w => by ring
-    simp only [Fin.val_zero, Fin.val_one, zero_add, pow_one, e2, Complex.mul_re, Complex.mul_im,
-      pow_two] at h
-    simp only [pow_two]
-    convert h using 1
-    ring
-  · refine ⟨!![0, 0, -1; 0, 2, 0; -1, 0, 0], ?_, ?_, ?_⟩
-    · apply Matrix.IsHermitian.ext
-      intro i j
-      fin_cases i <;> fin_cases j <;> simp
-    · intro z
-      simp only [Form, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Pi.star_apply,
-        Complex.star_def]
-      simp [pow_succ, Complex.mul_re, Complex.mul_im]
-      nlinarith [mul_nonneg (sq_nonneg z.im) (sq_nonneg z.re),
-        mul_nonneg (sq_nonneg z.im) (sq_nonneg z.im)]
+  classical
+  constructor
+  · intro M _
+    constructor
     · intro h
-      have h1 := h ![1, 0, 1]
-      simp [Form, Matrix.mulVec, dotProduct, Fin.sum_univ_three] at h1
-      linarith
+      have hone (x : Fin 2 → ℂ) (hx : ∀ i, x i ≠ 0) : 0 ≤ Form M x := by
+        let z := x 1 / x 0
+        let c := x 0 / z
+        have hz : z ≠ 0 := div_ne_zero (hx 1) (hx 0)
+        have hcx : c • (fun i : Fin 2 => z ^ ((i : ℕ) + 1)) = x := by
+          ext i
+          fin_cases i
+          · change (x 0 / z) * z ^ 1 = x 0
+            rw [pow_one, div_mul_cancel₀ _ hz]
+          · change (x 0 / z) * z ^ 2 = x 1
+            rw [pow_two, ← mul_assoc, div_mul_cancel₀ _ hz]
+            dsimp [z]
+            rw [mul_comm, div_mul_cancel₀ _ (hx 0)]
+        rw [← hcx, scale_form]
+        exact mul_nonneg (Complex.normSq_nonneg _) (h z)
+      have hclosed : IsClosed {x : Fin 2 → ℂ | 0 ≤ Form M x} := by
+        apply isClosed_le continuous_const
+        unfold Form Matrix.mulVec dotProduct
+        simp only [Fin.sum_univ_two, Pi.star_apply]
+        fun_prop
+      intro x
+      exact closure_minimal hone hclosed (dense_nonzero x)
+    · intro h z
+      exact h _
+  · let M : Matrix (Fin 3) (Fin 3) ℂ := !![0,0,-1;0,2,0;-1,0,0]
+    have h00 : M 0 0 = 0 := rfl
+    have h01 : M 0 1 = 0 := rfl
+    have h02 : M 0 2 = -1 := rfl
+    have h10 : M 1 0 = 0 := rfl
+    have h11 : M 1 1 = 2 := rfl
+    have h12 : M 1 2 = 0 := rfl
+    have h20 : M 2 0 = -1 := rfl
+    have h21 : M 2 1 = 0 := rfl
+    have h22 : M 2 2 = 0 := rfl
+    have hform (x : Fin 3 → ℂ) :
+        Form M x = (star (x 0) * (-x 2) + star (x 1) * (2*x 1) + star (x 2) * (-x 0)).re := by
+      simp only [Form, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Pi.star_apply,
+        h00, h01, h02, h10, h11, h12, h20, h21, h22, zero_mul, neg_one_mul, zero_add, add_zero]
+    refine ⟨M, ?_, ?_, ?_⟩
+    · change M.conjTranspose = M
+      ext i j
+      fin_cases i <;> fin_cases j <;> norm_num [M]
+    · intro z
+      have he :
+          Form M (fun i : Fin 3 => z ^ ((i : ℕ) + 1)) =
+            4 * z.im ^ 2 * (z.re ^ 2 + z.im ^ 2) := by
+        rw [hform]
+        norm_num [pow_succ, Complex.mul_re, Complex.mul_im]
+        ring
+      rw [he]
+      positivity
+    · intro h
+      have hbad := h ![1,0,1]
+      have hx : (![1,0,1] : Fin 3 → ℂ) 2 = 1 := rfl
+      rw [hform] at hbad
+      norm_num [hx, Complex.mul_re, Complex.mul_im] at hbad

@@ -1,27 +1,22 @@
 import OMAStatements.S_mo_476199
-import Mathlib
 
-lemma sq_aux (p : ℕ) (hp : Nat.Coprime p 24) : p ^ 2 ≡ 1 [MOD 24] := by
-  have h : p % 24 < 24 := Nat.mod_lt _ (by norm_num)
-  have hc : Nat.Coprime (p % 24) 24 := by
-    rw [Nat.Coprime, Nat.gcd_comm, Nat.gcd_rec, Nat.gcd_comm] at hp
-    simpa [Nat.Coprime, Nat.gcd_comm] using hp
-  unfold Nat.ModEq
-  rw [Nat.pow_mod]
-  interval_cases h24 : (p % 24) <;> first | rfl | (exfalso; revert hc; decide)
+namespace OMA.X_mo_476199
 
-lemma pow_aux (p x : ℕ) (hp : Nat.Coprime p 24) (hx : Odd x) : p ^ x ≡ p [MOD 24] := by
+theorem sq_mod : ∀ a < 24, Nat.Coprime a 24 → a ^ 2 % 24 = 1 := by decide
+
+theorem pow_mod24 (p x : ℕ) (hp : Nat.Coprime p 24) (hx : Odd x) : p ^ x % 24 = p % 24 := by
   obtain ⟨k, rfl⟩ := hx
-  have := (sq_aux p hp).pow k
-  rw [one_pow, ← pow_mul] at this
-  calc p ^ (2 * k + 1) = p ^ (2 * k) * p := pow_succ _ _
-    _ ≡ 1 * p [MOD 24] := this.mul_right p
-    _ = p := one_mul p
+  have h1 : (p % 24) ^ 2 % 24 = 1 :=
+    sq_mod (p % 24) (Nat.mod_lt _ (by norm_num)) (by show Nat.gcd (p % 24) 24 = 1; rw [← Nat.gcd_rec, Nat.gcd_comm]; exact hp)
+  have h2 : p ^ 2 % 24 = 1 := by rw [Nat.pow_mod]; exact h1
+  rw [pow_succ, pow_mul, Nat.mul_mod, Nat.pow_mod, h2, one_pow]
+  simp
+
+end OMA.X_mo_476199
 
 theorem OMA.solution : type_of% @OMA.S_mo_476199.main := by
   intro p q r x y z _ _ _ hp hq hr _ _ _ hx hy hz h1 h2
-  have e1 := pow_aux p x hp hx
-  have e2 := pow_aux q y hq hy
-  have e3 := pow_aux r z hr hz
-  unfold Nat.ModEq at e1 e2 e3
+  have a := OMA.X_mo_476199.pow_mod24 p x hp hx
+  have b := OMA.X_mo_476199.pow_mod24 q y hq hy
+  have c := OMA.X_mo_476199.pow_mod24 r z hr hz
   omega

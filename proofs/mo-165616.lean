@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_165616
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_165616.main := by
   intro m n cop hm hn
@@ -8,4 +7,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_165616.main := by
   obtain ⟨h1, h2⟩ := h
   refine ⟨h1, fun k hk => ?_⟩
   by_contra hne
-  exact absurd (h2 hne) (by omega)
+  have := h2 hne
+  omega

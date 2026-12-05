@@ -1,64 +1,37 @@
 import OMAStatements.S_mo_67334
 
--- The finite facts are checked by `decide`. Lower bound: a point lies in at least two blocks
--- (one 5-point block meets only 4 of its 7 partners), so 5 |F| = ∑_p #(blocks through p) ≥ 16.
-
-namespace OMA.P_mo_67334
-
-open Finset
-
-theorem two_blocks (F : Finset (Finset ℕ)) (hF : ∀ b ∈ F, b.card = 5 ∧ b ⊆ Icc 1 8)
-    (hc : ∀ x ∈ Icc 1 8, ∀ y ∈ Icc 1 8, x ≠ y → ∃ b ∈ F, x ∈ b ∧ y ∈ b)
-    (p : ℕ) (hp : p ∈ Icc 1 8) : 2 ≤ (F.filter fun b => p ∈ b).card := by
-  by_contra h
-  push Not at h
-  have h1 : (F.filter fun b => p ∈ b).card ≤ 1 := by omega
-  rw [card_le_one] at h1
-  obtain ⟨y, hy, hyp⟩ : ∃ y ∈ Icc 1 8, y ≠ p := by
-    rw [mem_Icc] at hp
-    by_cases h8 : p = 8
-    · exact ⟨1, by simp, by omega⟩
-    · exact ⟨8, by simp, by omega⟩
-  obtain ⟨b0, hb0, hpb0, -⟩ := hc p hp y hy hyp.symm
-  have hsub : Icc 1 8 ⊆ b0 := by
-    intro z hz
-    by_cases hzp : z = p
-    · rw [hzp]; exact hpb0
-    · obtain ⟨b, hb, hpb, hzb⟩ := hc p hp z hz (Ne.symm hzp)
-      have := h1 b (mem_filter.2 ⟨hb, hpb⟩) b0 (mem_filter.2 ⟨hb0, hpb0⟩)
-      rw [← this]; exact hzb
-  have := card_le_card hsub
-  rw [(hF b0 hb0).1] at this
-  simp at this
-
-theorem lower (F : Finset (Finset ℕ)) (hF : ∀ b ∈ F, b.card = 5 ∧ b ⊆ Icc 1 8)
-    (hc : ∀ x ∈ Icc 1 8, ∀ y ∈ Icc 1 8, x ≠ y → ∃ b ∈ F, x ∈ b ∧ y ∈ b) : 4 ≤ F.card := by
-  have hsum : ∑ b ∈ F, b.card = ∑ p ∈ Icc 1 8, (F.filter fun b => p ∈ b).card := by
-    have e1 : ∀ b ∈ F, b.card = ∑ p ∈ Icc 1 8, if p ∈ b then 1 else 0 := by
-      intro b hb
-      rw [← card_filter, filter_mem_eq_inter, inter_eq_right.2 (hF b hb).2]
-    rw [sum_congr rfl e1, sum_comm]
-    refine sum_congr rfl fun p _ => ?_
-    rw [card_filter]
-  have hl : ∑ b ∈ F, b.card = 5 * F.card := by
-    rw [sum_congr rfl fun b hb => (hF b hb).1, sum_const, smul_eq_mul, mul_comm]
-  have hge : 2 * (Icc 1 8).card ≤ ∑ p ∈ Icc 1 8, (F.filter fun b => p ∈ b).card := by
-    rw [mul_comm, ← smul_eq_mul, ← sum_const]
-    exact sum_le_sum fun p hp => two_blocks F hF hc p hp
-  simp only [Nat.card_Icc] at hge
-  omega
-
-end OMA.P_mo_67334
-
-open OMA.P_mo_67334 in
+open OMA.S_mo_67334 in
 theorem OMA.solution : type_of% @OMA.S_mo_67334.main := by
-  refine ⟨?_, ?_, fun F hF hc => lower F hF hc, ?_⟩
-  · show ∀ b ∈ ({{1, 2, 3, 4, 5}, {1, 2, 6, 7, 8}, {1, 3, 4, 5, 8}, {3, 4, 5, 6, 7}} :
-        Finset (Finset ℕ)), b.card = 5 ∧ b ⊆ Finset.Icc 1 8
-    decide
-  · show ∀ x ∈ Finset.Icc 1 8, ∀ y ∈ Finset.Icc 1 8, x ≠ y → ∃ b ∈ ({{1, 2, 3, 4, 5},
-        {1, 2, 6, 7, 8}, {1, 3, 4, 5, 8}, {3, 4, 5, 6, 7}} : Finset (Finset ℕ)), x ∈ b ∧ y ∈ b
-    decide
-  · show ∀ x ∈ Finset.Icc 1 8, ∀ y ∈ Finset.Icc 1 8, x ≠ y → ∃ b ∈ ({{2, 3, 4, 5},
-        {1, 2, 6, 7, 8}, {1, 3, 4, 5, 8}, {3, 4, 5, 6, 7}} : Finset (Finset ℕ)), x ∈ b ∧ y ∈ b
-    decide
+  refine ⟨by decide, by unfold CoversPairs; decide, fun F hF hcov => ?_, by unfold CoversPairs; decide⟩
+  classical
+  -- every point lies in at least two blocks
+  have htwo : ∀ x ∈ V, 2 ≤ (F.filter (fun b => x ∈ b)).card := by
+    intro x hx
+    have hsub : V.erase x ⊆ (F.filter (fun b => x ∈ b)).biUnion (fun b => b.erase x) := by
+      intro y hy
+      rw [Finset.mem_erase] at hy
+      obtain ⟨b, hb, hxb, hyb⟩ := hcov x hx y hy.2 (Ne.symm hy.1)
+      rw [Finset.mem_biUnion]
+      exact ⟨b, Finset.mem_filter.mpr ⟨hb, hxb⟩, Finset.mem_erase.mpr ⟨hy.1, hyb⟩⟩
+    have h1 := (Finset.card_le_card hsub).trans Finset.card_biUnion_le
+    have h2 : ∑ b ∈ F.filter (fun b => x ∈ b), (b.erase x).card =
+        ∑ b ∈ F.filter (fun b => x ∈ b), 4 := by
+      refine Finset.sum_congr rfl fun b hb => ?_
+      rw [Finset.mem_filter] at hb
+      rw [Finset.card_erase_of_mem hb.2, (hF b hb.1).1]
+    rw [h2, Finset.sum_const, smul_eq_mul, Finset.card_erase_of_mem hx] at h1
+    have hV : V.card = 8 := by decide
+    omega
+  -- double counting incidences
+  have hcount : ∑ x ∈ V, (F.filter (fun b => x ∈ b)).card = ∑ b ∈ F, b.card := by
+    simp only [Finset.card_filter]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun b hb => ?_
+    rw [← Finset.card_filter, Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr (hF b hb).2]
+  have hsum5 : ∑ b ∈ F, b.card = 5 * F.card := by
+    rw [Finset.sum_congr rfl (fun b hb => (hF b hb).1), Finset.sum_const, smul_eq_mul, mul_comm]
+  have hge : 2 * V.card ≤ ∑ x ∈ V, (F.filter (fun b => x ∈ b)).card := by
+    rw [mul_comm, ← smul_eq_mul, ← Finset.sum_const]
+    exact Finset.sum_le_sum htwo
+  have hV : V.card = 8 := by decide
+  omega

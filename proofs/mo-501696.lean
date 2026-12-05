@@ -1,36 +1,23 @@
 import OMAStatements.S_mo_501696
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_501696.main := by
-  intro H
-  let p : Submodule ℚ (ℕ → ℚ) :=
-    { carrier := {v | ∃ N, ∀ n ≥ N, v n = 0}
-      add_mem' := by
-        rintro a b ⟨N1, h1⟩ ⟨N2, h2⟩
-        refine ⟨max N1 N2, fun n hn => ?_⟩
-        simp [h1 n (le_of_max_le_left hn), h2 n (le_of_max_le_right hn)]
-      zero_mem' := ⟨0, fun n _ => rfl⟩
-      smul_mem' := by
-        rintro c a ⟨N, h⟩
-        exact ⟨N, fun n hn => by simp [h n hn]⟩ }
-  have h1 : (1 : ℕ → ℚ) ∉ p := by
-    rintro ⟨N, h⟩
-    have := h N le_rfl
-    simp at this
-  obtain ⟨f, hf1, hfp⟩ := Submodule.exists_dual_map_eq_bot_of_notMem h1 inferInstance
-  have hzero : ∀ v ∈ p, f v = 0 := by
-    intro v hv
-    have : f v ∈ p.map f := Submodule.mem_map_of_mem hv
-    rw [hfp] at this
-    simpa using this
-  obtain ⟨s, α, hα⟩ := H ℚ f
-  have hk : ∀ k ∈ s, α k = 0 := by
-    intro k hk
-    have hmem : (Pi.single k 1 : ℕ → ℚ) ∈ p := ⟨k+1, fun n hn => by
-      simp [Pi.single_apply, show n ≠ k by omega]⟩
-    have := hzero _ hmem
-    rw [hα] at this
-    simpa [Pi.single_apply, hk] using this
-  apply hf1
-  rw [hα]
-  exact Finset.sum_eq_zero (fun k hk' => by simp [hk k hk'])
+  classical
+  intro h
+  let p : Submodule ℚ (ℕ → ℚ) := LinearMap.range (Finsupp.lcoeFun : (ℕ →₀ ℚ) →ₗ[ℚ] (ℕ → ℚ))
+  have hnot : (fun _ : ℕ => (1 : ℚ)) ∉ p := by
+    rintro ⟨f, hf⟩
+    let k := f.support.sup id + 1
+    have hkm : k ∉ f.support := by
+      intro hk
+      have hle : k ≤ f.support.sup id := Finset.le_sup (f := id) hk
+      omega
+    have he : f k = 1 := congrFun hf k
+    simpa [Finsupp.notMem_support_iff.mp hkm] using he
+  obtain ⟨φ, hone, hker⟩ := Submodule.exists_le_ker_of_notMem hnot
+  obtain ⟨s, α, hs⟩ := h ℚ φ
+  let g : ℕ →₀ ℚ := Finsupp.onFinset s (fun k => if k ∈ s then 1 else 0) (by simp)
+  have hg : (g : ℕ → ℚ) ∈ p := ⟨g, rfl⟩
+  have hz : φ (g : ℕ → ℚ) = 0 := hker hg
+  apply hone
+  rw [hs _, ← hz, hs _]
+  exact Finset.sum_congr rfl (fun k hk => by simp [g, hk])

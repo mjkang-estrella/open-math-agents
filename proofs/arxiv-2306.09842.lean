@@ -1,108 +1,92 @@
 import OMAStatements.S_arxiv_2306_09842
-import Mathlib
 
--- Identity (4) of arXiv:2306.09842. The divisor sum is a Dirichlet convolution of two
--- multiplicative functions, so it is multiplicative. Writing n = p^a m with p not dividing m
--- reduces the claim to the prime power case, a telescoping identity for
--- S_a = sum_{j <= a} A^(a-j) B^j with A = psi(p), B = phi(p) p^(k-1).
+open Finset OMA.S_arxiv_2306_09842
 
-namespace OMA.Proof_arxiv_2306_09842
-
-open Finset ArithmeticFunction
+namespace OMA.X_arxiv_2306_09842
 
 variable {R : Type*} [CommRing R]
 
-/-- A monoid hom on the naturals as an arithmetic function. -/
-noncomputable def toAF (f : ℕ →* R) : ArithmeticFunction R :=
-  ⟨fun n => if n = 0 then 0 else f n, by simp⟩
+def weight (ψ φ : ℕ →* R) (k n d : ℕ) : R :=
+  ψ (n / d) * φ d * (d : R) ^ (k - 1)
 
-theorem toAF_apply (f : ℕ →* R) {n : ℕ} (hn : n ≠ 0) : toAF f n = f n := by
-  simp [toAF, hn]
+noncomputable def other (ψ φ : ℕ →* R) (k p n : ℕ) : R :=
+  ∑ d ∈ n.divisors with ¬ p ∣ d, weight ψ φ k n d
 
-theorem toAF_mult (f : ℕ →* R) : (toAF f).IsMultiplicative := by
-  refine ⟨by simp [toAF], ?_⟩
-  intro m n _
-  by_cases hm : m = 0
-  · simp [toAF, hm]
-  by_cases hn : n = 0
-  · simp [toAF, hn]
-  simp [toAF, hm, hn]
+theorem other_mul (ψ φ : ℕ →* R) (k p n : ℕ) (hp : p.Prime) (hn : 0 < n) :
+    other ψ φ k p (n*p) = ψ p * other ψ φ k p n := by
+  unfold other
+  have hs : ((n*p).divisors.filter fun d => ¬ p ∣ d) =
+      n.divisors.filter (fun d => ¬ p ∣ d) := by
+    ext d
+    simp only [mem_filter]
+    constructor
+    · rintro ⟨hd, hpd⟩
+      have hd' := (Nat.mem_divisors.mp hd).1
+      exact ⟨Nat.mem_divisors.mpr
+        ⟨(hp.coprime_iff_not_dvd.mpr hpd).symm.dvd_of_dvd_mul_right hd', hn.ne'⟩, hpd⟩
+    · rintro ⟨hd, hpd⟩
+      exact ⟨Nat.mem_divisors.mpr ⟨dvd_mul_of_dvd_left (Nat.mem_divisors.mp hd).1 _,
+        mul_ne_zero hn.ne' hp.ne_zero⟩, hpd⟩
+  rw [hs, mul_sum]
+  apply sum_congr rfl
+  intro d hd
+  have hdn : d ∣ n := (Nat.mem_divisors.mp (mem_filter.mp hd).1).1
+  rw [weight, weight, mul_comm n p, Nat.mul_div_assoc _ hdn, map_mul]
+  ring
 
-/-- The plain convolution sum. -/
-noncomputable def s (ψ g : ℕ →* R) (n : ℕ) : R := ∑ d ∈ n.divisors, ψ (n / d) * g d
-
-theorem s_eq (ψ g : ℕ →* R) (n : ℕ) : s ψ g n = (toAF ψ * toAF g) n := by
-  rw [ArithmeticFunction.mul_apply,
-    Nat.sum_divisorsAntidiagonal' (f := fun a b => toAF ψ a * toAF g b)]
-  refine Finset.sum_congr rfl fun d hd => ?_
-  have hd' := Nat.mem_divisors.1 hd
-  have h1 : d ≠ 0 := fun h => hd'.2 (by simpa [h] using hd'.1)
-  have h2 : n / d ≠ 0 := by
-    intro h
-    exact hd'.2 (by rw [← Nat.div_mul_cancel hd'.1, h, zero_mul])
-  rw [toAF_apply ψ h2, toAF_apply g h1]
-
-theorem s_mul (ψ g : ℕ →* R) {a b : ℕ} (h : a.Coprime b) :
-    s ψ g (a * b) = s ψ g a * s ψ g b := by
-  simp only [s_eq]
-  exact ((toAF_mult ψ).mul (toAF_mult g)).map_mul_of_coprime h
-
-theorem s_pow (ψ g : ℕ →* R) {p : ℕ} (hp : p.Prime) (a : ℕ) :
-    s ψ g (p ^ a) = ∑ j ∈ range (a + 1), ψ p ^ (a - j) * g p ^ j := by
-  rw [s, Nat.sum_divisors_prime_pow hp]
-  refine Finset.sum_congr rfl fun j hj => ?_
-  have hj' : j ≤ a := Nat.lt_succ_iff.1 (Finset.mem_range.1 hj)
-  rw [Nat.pow_div hj' hp.pos, map_pow, map_pow]
-
-theorem geom (A B : R) (a : ℕ) :
-    (∑ j ∈ range (a + 2), A ^ (a + 1 - j) * B ^ j) =
-      A * (∑ j ∈ range (a + 1), A ^ (a - j) * B ^ j) + B ^ (a + 1) := by
-  rw [Finset.sum_range_succ, Finset.mul_sum]
+theorem sigma_mul (ψ φ : ℕ →* R) (k p n : ℕ) (hp : p.Prime) (hn : 0 < n) :
+    sigma ψ φ k (n*p) = (φ p * (p : R) ^ (k-1)) * sigma ψ φ k n + other ψ φ k p (n*p) := by
+  unfold sigma other
+  let e : ℕ ↪ ℕ := ⟨(· * p), fun _ _ h => Nat.mul_right_cancel hp.pos h⟩
+  have hs : ((n*p).divisors.filter fun d => p ∣ d) = n.divisors.map e := by
+    ext d
+    simp only [mem_filter, mem_map]
+    constructor
+    · rintro ⟨hd, ⟨m, rfl⟩⟩
+      have hd' := (Nat.mem_divisors.mp hd).1
+      rw [mul_comm p m] at hd'
+      exact ⟨m, Nat.mem_divisors.mpr ⟨Nat.dvd_of_mul_dvd_mul_right hp.pos hd', hn.ne'⟩,
+        mul_comm m p⟩
+    · rintro ⟨m, hm, rfl⟩
+      change m * p ∈ (n*p).divisors ∧ p ∣ m*p
+      exact ⟨Nat.mem_divisors.mpr ⟨Nat.mul_dvd_mul_right (Nat.mem_divisors.mp hm).1 _,
+        mul_ne_zero hn.ne' hp.ne_zero⟩, dvd_mul_left _ _⟩
+  rw [← sum_filter_add_sum_filter_not (s := (n*p).divisors) (p ∣ ·)]
+  change (∑ d ∈ (n*p).divisors with p ∣ d, weight ψ φ k (n*p) d) + _ = _
+  rw [hs, sum_map, mul_sum]
   congr 1
-  · refine Finset.sum_congr rfl fun j hj => ?_
-    have hj' : j ≤ a := Nat.lt_succ_iff.1 (Finset.mem_range.1 hj)
-    rw [show a + 1 - j = (a - j) + 1 by omega]
-    ring
-  · simp
+  apply sum_congr rfl
+  intro d hd
+  change weight ψ φ k (n*p) (d*p) = _
+  rw [weight, Nat.mul_div_mul_right _ _ hp.pos, map_mul, Nat.cast_mul, mul_pow]
+  ring
 
-theorem key (ψ g : ℕ →* R) (n p : ℕ) (hp : p.Prime) (hn : 0 < n) :
-    s ψ g (n * p) + ψ p * g p * (if p ∣ n then s ψ g (n / p) else 0) =
-      (ψ p + g p) * s ψ g n := by
-  obtain ⟨a, m, hm, rfl⟩ := Nat.exists_eq_pow_mul_and_not_dvd hn.ne' p hp.ne_one
-  have hc : ∀ e, (p ^ e).Coprime m := fun e =>
-    Nat.Coprime.pow_left e ((Nat.Prime.coprime_iff_not_dvd hp).2 hm)
-  rw [show p ^ a * m * p = p ^ (a + 1) * m by ring, s_mul ψ g (hc _), s_mul ψ g (hc _)]
-  cases a with
-  | zero =>
-    have h1 : ¬ p ∣ p ^ 0 * m := by simpa using hm
-    rw [if_neg h1, s_pow ψ g hp, s_pow ψ g hp]
-    simp [Finset.sum_range_succ]
-  | succ b =>
-    have h1 : p ∣ p ^ (b + 1) * m := Dvd.dvd.mul_right (dvd_pow_self p (by omega)) m
-    have h2 : p ^ (b + 1) * m / p = p ^ b * m := by
-      rw [pow_succ, mul_assoc, mul_comm p m, ← mul_assoc]
-      exact Nat.mul_div_cancel _ hp.pos
-    rw [if_pos h1, h2, s_mul ψ g (hc _), s_pow ψ g hp, s_pow ψ g hp, s_pow ψ g hp]
-    have e1 := geom (ψ p) (g p) (b + 1)
-    have e2 := geom (ψ p) (g p) b
-    linear_combination s ψ g m * e1 - g p * s ψ g m * e2
+end OMA.X_arxiv_2306_09842
 
-theorem main_proof (ψ φ : ℕ →* R) (k n p : ℕ) (hp : p.Prime) (hn : 0 < n) :
-    OMA.S_arxiv_2306_09842.sigma ψ φ k (n * p) +
-        ψ p * φ p * (p : R) ^ (k - 1) *
-          (if p ∣ n then OMA.S_arxiv_2306_09842.sigma ψ φ k (n / p) else 0) =
-      (ψ p + φ p * (p : R) ^ (k - 1)) * OMA.S_arxiv_2306_09842.sigma ψ φ k n := by
-  let g : ℕ →* R := φ * ((Nat.castRingHom R : ℕ →* R) ^ (k - 1))
-  have hg : ∀ d, g d = φ d * (d : R) ^ (k - 1) := fun d => by simp [g]
-  have hs : ∀ m, OMA.S_arxiv_2306_09842.sigma ψ φ k m = s ψ g m := fun m => by
-    simp only [OMA.S_arxiv_2306_09842.sigma, s, hg, mul_assoc]
-  have := key ψ g n p hp hn
-  simp only [hs]
-  rw [hg] at this
-  linear_combination this
-
-end OMA.Proof_arxiv_2306_09842
+open OMA.X_arxiv_2306_09842
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_2306_09842.main := by
   intro R _ ψ φ k n p hp hn
-  exact OMA.Proof_arxiv_2306_09842.main_proof ψ φ k n p hp hn
+  have hnp := sigma_mul ψ φ k p n hp hn
+  rw [other_mul ψ φ k p n hp hn] at hnp
+  have hpart : sigma ψ φ k n =
+      (φ p * (p : R) ^ (k-1)) * (if p ∣ n then sigma ψ φ k (n / p) else 0) +
+        other ψ φ k p n := by
+    by_cases hd : p ∣ n
+    · rw [if_pos hd]
+      have he : n / p * p = n := Nat.div_mul_cancel hd
+      have hpos : 0 < n / p := by
+        by_contra! hz
+        rw [Nat.eq_zero_of_le_zero hz, zero_mul] at he
+        omega
+      simpa only [he] using sigma_mul ψ φ k p (n / p) hp hpos
+    · rw [if_neg hd, mul_zero, zero_add]
+      unfold sigma other
+      have he : n.divisors.filter (fun d => ¬ p ∣ d) = n.divisors := by
+        apply filter_true_of_mem
+        intro d hdd he
+        exact hd (dvd_trans he (Nat.mem_divisors.mp hdd).1)
+      rw [he]
+      rfl
+  rw [hnp, hpart]
+  ring

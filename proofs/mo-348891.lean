@@ -1,79 +1,62 @@
 import OMAStatements.S_mo_348891
 import Mathlib
 
+open SimpleGraph
+open OMA.S_mo_348891
+
 theorem OMA.solution : type_of% @OMA.S_mo_348891.main := by
-  refine ⟨?_, ?_⟩
-  · intro n G H queried _ _ hcard hagree
-    have key : ∀ a ∈ queried, ∀ b, G.Adj a b ↔ H.Adj a b := by
-      intro a ha b
-      rw [← SimpleGraph.dist_eq_one_iff_adj, ← SimpleGraph.dist_eq_one_iff_adj, hagree a ha b]
-    ext u v
-    by_cases hu : u ∈ queried
-    · exact key u hu v
-    by_cases hv : v ∈ queried
-    · rw [G.adj_comm, H.adj_comm]; exact key v hv u
-    by_cases huv : u = v
-    · subst huv; simp
-    exfalso
-    have hsub : ({u, v} : Finset (Fin n)) ⊆ queriedᶜ := by
-      intro w hw
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hw
-      rcases hw with rfl | rfl <;> simpa
-    have h1 := Finset.card_le_card hsub
-    rw [Finset.card_pair huv, Finset.card_compl, Fintype.card_fin] at h1
-    have h2 := Finset.card_le_univ queried
-    rw [Fintype.card_fin] at h2
-    omega
-  · intro n queried hn hcard
-    have hc : 1 < queriedᶜ.card := by
-      have h2 := Finset.card_le_univ queried
-      rw [Fintype.card_fin] at h2
-      rw [Finset.card_compl, Fintype.card_fin]; omega
-    obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp hc
-    rw [Finset.mem_compl] at hx hy
-    obtain ⟨z, hzx, hzy⟩ : ∃ z : Fin n, z ≠ x ∧ z ≠ y := by
-      by_contra hcon
-      push_neg at hcon
-      have hs : (Finset.univ : Finset (Fin n)) ⊆ {x, y} := by
-        intro w _
-        by_cases hw : w = x
-        · simp [hw]
-        · simp [hcon w hw]
-      have h3 := Finset.card_le_card hs
-      rw [Finset.card_univ, Fintype.card_fin] at h3
-      have h4 := Finset.card_le_two (a := x) (b := y)
+  classical
+  constructor
+  · intro n G H q _ _ hq hrows
+    have hsmall : qᶜ.card ≤ 1 := by
+      rw [Finset.card_compl, Fintype.card_fin]
       omega
-    let H : SimpleGraph (Fin n) := (⊤ : SimpleGraph (Fin n)).deleteEdges {s(x, y)}
-    have hadj : ∀ a b, a ≠ b → a ≠ x → a ≠ y → H.Adj a b := by
-      intro a b hab hax hay
-      simp only [H, SimpleGraph.deleteEdges_adj, SimpleGraph.top_adj, Set.mem_singleton_iff]
-      refine ⟨hab, ?_⟩
-      intro h
-      rw [Sym2.eq_iff] at h
-      rcases h with ⟨h, _⟩ | ⟨h, _⟩
-      · exact hax h
-      · exact hay h
-    refine ⟨H, ?_, ?_, ?_⟩
-    · haveI : Nonempty (Fin n) := ⟨z⟩
-      rw [SimpleGraph.connected_iff]
-      refine ⟨?_, inferInstance⟩
-      have hz : ∀ w, H.Reachable z w := by
-        intro w
-        by_cases hw : z = w
-        · subst hw; rfl
-        · exact (hadj z w hw hzx hzy).reachable
-      intro a b
-      exact (hz a).symm.trans (hz b)
-    · intro h
-      have : H.Adj x y := by rw [h]; exact (SimpleGraph.top_adj x y).mpr hxy
-      simp [H] at this
-    · intro u hu v
-      by_cases huv : u = v
-      · subst huv; simp
-      have hux : u ≠ x := by rintro rfl; exact hx hu
-      have huy : u ≠ y := by rintro rfl; exact hy hu
-      have e1 : (⊤ : SimpleGraph (Fin n)).dist u v = 1 :=
-        SimpleGraph.dist_eq_one_iff_adj.mpr ((SimpleGraph.top_adj u v).mpr huv)
-      have e2 : H.dist u v = 1 :=
-        SimpleGraph.dist_eq_one_iff_adj.mpr (hadj u v huv hux huy)
-      rw [e1, e2]
+    ext u v
+    by_cases huv : u = v
+    · subst v
+      simp
+    · have hrow : u ∈ q ∨ v ∈ q := by
+        by_contra! h
+        exact (not_lt_of_ge hsmall) (Finset.one_lt_card.mpr
+          ⟨u, Finset.mem_compl.mpr h.1, v, Finset.mem_compl.mpr h.2, huv⟩)
+      rw [← dist_eq_one_iff_adj, ← dist_eq_one_iff_adj]
+      rcases hrow with hu | hv
+      · rw [hrows u hu v]
+      · rw [G.dist_comm (u := u) (v := v), H.dist_comm (u := u) (v := v), hrows v hv u]
+  · intro n q hn hq
+    have hlarge : 1 < qᶜ.card := by
+      rw [Finset.card_compl, Fintype.card_fin]
+      omega
+    obtain ⟨a, haq, b, hbq, hab⟩ := Finset.one_lt_card.mp hlarge
+    obtain ⟨c, hca, hcb⟩ : ∃ c : Fin n, c ≠ a ∧ c ≠ b := by
+      by_contra! h
+      have hsub : (Finset.univ : Finset (Fin n)) ⊆ {a, b} := by
+        intro i _
+        simp only [Finset.mem_insert, Finset.mem_singleton]
+        by_cases hi : i = a
+        · exact Or.inl hi
+        · exact Or.inr (h i hi)
+      have hle := Finset.card_le_card hsub
+      simp [hab] at hle
+      omega
+    let H : SimpleGraph (Fin n) :=
+      { Adj := fun i j => i ≠ j ∧ ¬ (i = a ∧ j = b) ∧ ¬ (i = b ∧ j = a)
+        symm := ⟨by intro i j h; exact ⟨h.1.symm, fun h' => h.2.2 h'.symm,
+          fun h' => h.2.1 h'.symm⟩⟩
+        loopless := ⟨by intro i h; exact h.1 rfl⟩ }
+    refine ⟨H, Connected.of_isUniversal (v := c) ?_, ?_, ?_⟩
+    · intro j hcj
+      exact ⟨hcj, fun h => hca h.1, fun h => hcb h.1⟩
+    · intro he
+      have ht : (⊤ : SimpleGraph (Fin n)).Adj a b := by simpa using hab
+      have hh : H.Adj a b := he ▸ ht
+      exact hh.2.1 ⟨rfl, rfl⟩
+    · intro i hi j
+      by_cases hij : i = j
+      · subst j
+        simp
+      · have ha : i ≠ a := fun h => Finset.mem_compl.mp haq (h ▸ hi)
+        have hb : i ≠ b := fun h => Finset.mem_compl.mp hbq (h ▸ hi)
+        have ht : (⊤ : SimpleGraph (Fin n)).Adj i j := by simpa using hij
+        have hh : H.Adj i j := ⟨hij, fun h => ha h.1, fun h => hb h.1⟩
+        rw [dist_eq_one_iff_adj.mpr ht, dist_eq_one_iff_adj.mpr hh]

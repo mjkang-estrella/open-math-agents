@@ -1,44 +1,40 @@
 import OMAStatements.S_mo_320049
-import Mathlib
+
+open OMA.S_mo_320049
 
 theorem OMA.solution : type_of% @OMA.S_mo_320049.main := by
-  intro R _ τ hinv h2
-  have h2' : ∀ a b : R, a + a = b + b → a = b := fun a b h => h2 h
+  intro R _ τ hτ hinj
   constructor
-  · rintro ⟨hfix, hanti⟩ x y
-    have hX : τ (x + τ x) = x + τ x := by rw [map_add, hinv, add_comm]
-    have hY : τ (y + τ y) = y + τ y := by rw [map_add, hinv, add_comm]
-    have hp : τ (x - τ x) = -(x - τ x) := by rw [map_sub, hinv]; abel
-    have hq : τ (y - τ y) = -(y - τ y) := by rw [map_sub, hinv]; abel
-    have gen : ∀ X p Y q : R, X * Y = Y * X → X * q = q * X → Y * p = p * Y →
-        p * q = -(q * p) → (X + p) * (Y + q) - (Y + q) * (X + p) = p * q + p * q := by
-      intro X p Y q g1 g2 g3 g4
-      simp only [add_mul, mul_add]
-      rw [g1, g2, g3, g4]
-      abel
-    have key := gen _ _ _ _ (hfix _ (y + τ y) hX) (hfix _ (y - τ y) hX)
-      (hfix _ (x - τ x) hY) (hanti _ _ hp hq)
-    have hx2 : (x + τ x) + (x - τ x) = x + x := by abel
-    have hy2 : (y + τ y) + (y - τ y) = y + y := by abel
-    rw [hx2, hy2] at key
-    apply h2'
-    rw [← key]
-    simp only [add_mul, mul_add]
-    abel
+  · rintro ⟨hpos, hneg⟩ x y
+    have hx : τ (x + τ x) = x + τ x := by simp [hτ, add_comm]
+    have hy : τ (y + τ y) = y + τ y := by simp [hτ, add_comm]
+    have hx' : τ (x - τ x) = -(x - τ x) := by simp [hτ, neg_sub]
+    have hy' : τ (y - τ y) = -(y - τ y) := by simp [hτ, neg_sub]
+    have h₁ := hpos (x + τ x) (y + τ y) hx
+    have h₂ := hpos (x + τ x) (y - τ y) hx
+    have h₃ := hpos (y + τ y) (x - τ x) hy
+    have h₄ := hneg (x - τ x) (y - τ y) hx' hy'
+    apply hinj
+    calc
+      _ = ((x + τ x) * (y + τ y) - (y + τ y) * (x + τ x)) +
+          ((x + τ x) * (y - τ y) - (y - τ y) * (x + τ x)) +
+          ((x - τ x) * (y + τ y) - (y + τ y) * (x - τ x)) +
+          ((x - τ x) * (y - τ y) - (y - τ y) * (x - τ x)) := by noncomm_ring
+      _ = _ := by
+        rw [h₁, h₂, h₃, sub_self, sub_self, sub_self, zero_add, zero_add]
+        rw [show (y - τ y) * (x - τ x) = -((x - τ x) * (y - τ y)) by rw [h₄, neg_neg]]
+        abel
   · intro h
-    constructor
-    · intro x y hx
-      have := h x y
-      rw [hx, sub_self, zero_mul] at this
-      have : (x * y - y * x) = 0 := h2' _ _ (by rw [this, add_zero])
-      exact sub_eq_zero.mp this
-    · intro x y hx hy
-      have hh := h x y
-      rw [hx, hy, sub_neg_eq_add, sub_neg_eq_add] at hh
-      simp only [add_mul, mul_add] at hh
-      have e : (x * y + y * x) + (x * y + y * x) = 0 + 0 := by
-        have : (x * y + y * x) + (x * y + y * x) =
-            (x * y + x * y + (x * y + x * y)) - (x * y - y * x + (x * y - y * x)) := by abel
-        rw [this, hh, sub_self, add_zero]
-      exact eq_neg_of_add_eq_zero_left (h2' _ _ e)
-
+    refine ⟨fun x y hx => ?_, fun x y hx hy => ?_⟩
+    · have he := h x y
+      rw [hx, sub_self, zero_mul] at he
+      have hh : x * y - y * x = 0 := hinj (by simpa using he)
+      exact sub_eq_zero.mp hh
+    · have he := h x y
+      rw [hx, hy] at he
+      have hh : x * y + y * x + (x * y + y * x) = 0 := by
+        calc
+          _ = (x - -x) * (y - -y) - ((x * y - y * x) + (x * y - y * x)) := by noncomm_ring
+          _ = 0 := by rw [he, sub_self]
+      have hz : x * y + y * x = 0 := hinj (by simpa using hh)
+      exact eq_neg_of_add_eq_zero_left hz

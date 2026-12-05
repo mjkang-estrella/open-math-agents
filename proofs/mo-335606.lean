@@ -1,71 +1,59 @@
 import OMAStatements.S_mo_335606
 
-open OMA.S_mo_335606
-
-lemma mo335606_first_eq_two {a b c : ZMod 2} (hab : a ≠ b) (hbc : b ≠ c) :
-    a = c := by
-  fin_cases a <;> fin_cases b <;> fin_cases c <;>
-    first | rfl | exact (hab rfl).elim | exact (hbc rfl).elim
-
-lemma mo335606_avoid_two {n : ℕ} [NeZero n] (hn : 3 ≤ n) (a b : ZMod n) :
-    ∃ c : ZMod n, c ≠ a ∧ c ≠ b := by
-  classical
-  have hc : ({a, b} : Finset (ZMod n)).card ≤ 2 := by
-    calc
-      _ ≤ ({b} : Finset (ZMod n)).card + 1 := Finset.card_insert_le _ _
-      _ = 2 := by simp
-  have hlt : ({a, b} : Finset (ZMod n)).card < (Finset.univ : Finset (ZMod n)).card := by
-    rw [Finset.card_univ, ZMod.card]
-    omega
-  obtain ⟨c, _, hc⟩ := Finset.exists_mem_notMem_of_card_lt_card hlt
-  exact ⟨c, by simpa using hc⟩
-
+open OMA.S_mo_335606 Set in
 theorem OMA.solution : type_of% @OMA.S_mo_335606.main := by
-  intro n hn
-  let _ : NeZero n := ⟨by omega⟩
   classical
+  intro n hn
+  letI : NeZero n := ⟨by omega⟩
+  have hcard : Nat.card (Vertex n) = 2 * n := by
+    rw [Nat.card_eq_fintype_card, Fintype.card_prod, ZMod.card, ZMod.card]
+  have side (b : ZMod 2) : (range (fun t : ZMod n => (b, t))).ncard = n := by
+    rw [← image_univ, ncard_image_of_injective, ncard_univ, Nat.card_eq_fintype_card, ZMod.card]
+    exact fun _ _ h => congrArg Prod.snd h
   constructor
-  · intro S hS hcard
-    obtain ⟨x, hx⟩ := hS
-    by_cases h : ∃ t ∈ S, t.1 ≠ x.1
-    · obtain ⟨t, ht, htx⟩ := h
-      have hb : boundary S = Sᶜ := by
-        ext v
-        change (v ∉ S ∧ ∃ q ∈ S, q.1 ≠ v.1) ↔ v ∉ S
-        refine ⟨And.left, fun hv => ⟨hv, ?_⟩⟩
-        by_cases hvx : x.1 = v.1
-        · exact ⟨t, ht, fun htv => htx (htv.trans hvx.symm)⟩
-        · exact ⟨x, hx, hvx⟩
-      have hsum : S.ncard + (Sᶜ).ncard = 2 * n := by
-        rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_prod,
-          ZMod.card, ZMod.card]
-      rw [hb]
+  · intro S ⟨x, hx⟩ hs
+    by_cases hall : ∀ y ∈ S, y.1 = x.1
+    · let b := x.1 + 1
+      have hneq : x.1 ≠ b := by
+        intro h
+        have he : x.1 + 0 = x.1 + 1 := by simpa [b] using h
+        exact zero_ne_one (add_left_cancel he)
+      refine hs.trans (le_of_eq (side b).symm |>.trans (ncard_le_ncard ?_))
+      rintro y ⟨t, rfl⟩
+      exact ⟨fun h => hneq (hall _ h).symm, x, hx, hneq⟩
+    · push Not at hall
+      obtain ⟨z, hz, hzx⟩ := hall
+      have heq : boundary S = Sᶜ := by
+        ext y
+        constructor
+        · exact And.left
+        · intro hy
+          refine ⟨hy, ?_⟩
+          by_cases hh : y.1 = x.1
+          · refine ⟨z, hz, ?_⟩
+            change z.1 ≠ y.1
+            rwa [hh]
+          · exact ⟨x, hx, Ne.symm hh⟩
+      rw [heq, ncard_compl, hcard]
       omega
-    · obtain ⟨a, ha⟩ := exists_ne x.1
-      let f : ZMod n → Vertex n := fun j => (a, j)
-      have hsub : Set.range f ⊆ boundary S := by
-        rintro _ ⟨j, rfl⟩
-        refine ⟨?_, x, hx, Ne.symm ha⟩
-        intro hj
-        exact h ⟨f j, hj, ha⟩
-      have hf : Function.Injective f := fun _ _ he => congrArg Prod.snd he
-      have hfcard : (Set.range f).ncard = n := by
-        rw [Set.ncard_range_of_injective hf, Nat.card_eq_fintype_card, ZMod.card]
-      have hle := Set.ncard_le_ncard hsub
-      rw [hfcard] at hle
-      exact hcard.trans hle
   · intro x y z hxy hyz _
-    have hxz : x.1 = z.1 := mo335606_first_eq_two hxy hyz
-    obtain ⟨c, hcy, hcd⟩ := mo335606_avoid_two hn y.2 ((z - y) + x).2
-    let w : Vertex n := (y.1, c)
-    refine ⟨w, ?_, hxy, ?_, ?_, ?_, ?_⟩
-    · intro he
-      exact hcy (congrArg Prod.snd he)
-    · exact fun he => hxy (hxz.trans he.symm)
-    · abel
-    · intro he
-      exact hcy (congrArg Prod.snd (sub_left_inj.mp he : w = y))
-    · intro he
-      have hw : w = (z - y) + x := by
-        rw [← he, sub_add_cancel]
-      exact hcd (congrArg Prod.snd hw)
+    let bad : Finset (ZMod n) := {y.2, (z - y + x).2}
+    have hc : bad.card ≤ 2 := by
+      dsimp [bad]
+      exact (Finset.card_insert_le _ _).trans (by simp)
+    have hnot := (Finset.card_lt_iff_ne_univ bad).1 (by rw [ZMod.card]; omega)
+    have hex : ∃ t, t ∉ bad := by
+      by_contra! h
+      exact hnot (Finset.eq_univ_of_forall h)
+    obtain ⟨t, ht⟩ := hex
+    let w : Vertex n := (y.1, t)
+    have hwy : w ≠ y := by
+      intro he
+      have het : t = y.2 := congrArg Prod.snd he
+      exact ht (by simp [bad, het])
+    have hdiff : w - x ≠ z - y := by
+      intro he
+      have he' : w = z - y + x := (sub_eq_iff_eq_add.mp he)
+      have ht' : t = (z - y + x).2 := congrArg Prod.snd he'
+      exact ht (Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr ht')))
+    exact ⟨w, hwy, hxy, hyz, by abel, fun e => hwy (sub_left_inj.mp e), hdiff⟩

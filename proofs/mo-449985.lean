@@ -4,33 +4,24 @@ import Mathlib
 open OMA.S_mo_449985
 
 theorem OMA.solution : type_of% @OMA.S_mo_449985.main := by
-  have hp (x : ℝ) : 0 < 1 + Real.exp (-x) := by
-    positivity
-  have he (x : ℝ) :
-      HasDerivAt (fun y : ℝ => Real.exp (-y)) (-Real.exp (-x)) x := by
-    convert (hasDerivAt_id x).neg.exp using 1 <;> simp
-  have hd (x : ℝ) :
-      HasDerivAt f (Real.exp (-x) / (1 + Real.exp (-x)) ^ 2) x := by
-    have hg := (hasDerivAt_const x (1 : ℝ)).add (he x)
-    change HasDerivAt (fun y : ℝ => 1 / (1 + Real.exp (-y))) _ x
-    convert (hasDerivAt_const x (1 : ℝ)).div hg (ne_of_gt (hp x)) using 1 <;>
-      first | rfl | simp
-  have hs : ContDiff ℝ ⊤ (fun x : ℝ => Real.exp (-x)) := by
-    fun_prop
-  have ht : ContDiff ℝ ⊤ (fun x : ℝ => 1 + Real.exp (-x)) :=
-    contDiff_const.add hs
-  refine ⟨?_, ?_, ?_, ?_, hd, ?_⟩
-  · intro x
-    exact div_pos (Real.exp_pos _) (pow_pos (hp x) _)
-  · exact hs.div (ht.pow 4) (fun x => pow_ne_zero 4 (ne_of_gt (hp x)))
-  · exact contDiff_const.div ht (fun x => ne_of_gt (hp x))
-  · refine ⟨0, 1, ne_of_lt ?_⟩
+  have hd (x : ℝ) : 0 < 1 + Real.exp (-x) := by positivity
+  have derivf (x : ℝ) : HasDerivAt f (Real.exp (-x) / (1 + Real.exp (-x)) ^ 2) x := by
+    have h := (hasDerivAt_const x (1 : ℝ)).div
+      (((hasDerivAt_id x).neg.exp).const_add 1) (hd x).ne'
+    change HasDerivAt (fun t : ℝ => 1 / (1 + Real.exp (-t))) _ x at h
     unfold f
-    apply (div_lt_div_iff₀ (hp 0) (hp 1)).2
-    have hlt : Real.exp (-(1 : ℝ)) < Real.exp (-(0 : ℝ)) :=
-      Real.exp_lt_exp.mpr (by norm_num)
-    linarith
+    simpa [one_div, Pi.neg_apply] using h
+  refine ⟨fun x => by unfold h; positivity, ?_, ?_, ?_, derivf, ?_⟩
+  · unfold h
+    exact ContDiff.div (by fun_prop) (by fun_prop) (fun x => pow_ne_zero _ (hd x).ne')
+  · unfold f
+    exact ContDiff.div (by fun_prop) (by fun_prop) (fun x => (hd x).ne')
+  · refine ⟨0, 1, fun hf => ?_⟩
+    have he : Real.exp (-(1 : ℝ)) < 1 := Real.exp_lt_one_iff.mpr (by norm_num)
+    have hlt : (1 : ℝ) / (1 + Real.exp 0) < 1 / (1 + Real.exp (-(1 : ℝ))) :=
+      one_div_lt_one_div_of_lt (hd 1) (by norm_num; linarith)
+    exact hlt.ne (by simpa [f] using hf)
   · intro x
-    rw [(hd x).deriv]
+    rw [(derivf x).deriv]
     unfold f h
-    field_simp [ne_of_gt (hp x), ne_of_gt (Real.exp_pos (-x))] <;> ring
+    field_simp [(hd x).ne', (Real.exp_pos _).ne']

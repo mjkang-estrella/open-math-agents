@@ -1,76 +1,63 @@
 import OMAStatements.S_mo_322164
-import Mathlib
+
+open OMA.S_mo_322164 IsLocalRing
+
+private def vp {K : Type*} [Field K] (A : ValuationSubring K) : Pair K :=
+  ⟨A.toSubring,maximalIdeal A,inferInstance⟩
+
+private lemma chain {K : Type*} [Field K] {x y z : Pair K} (h : x.le y) (k : y.le z) : x.le z := by
+  obtain ⟨h,hh⟩ := h
+  obtain ⟨k,hk⟩ := k
+  refine ⟨h.trans k,?_⟩
+  rw [← hh,← hk,Ideal.comap_comap]
+  rfl
+
+private lemma extend_pair {K : Type*} [Field K] (x : Pair K) : ∃ A : ValuationSubring K, x.le (vp A) := by
+  letI := x.isPrime
+  let S := LocalSubring.ofPrime x.R x.p
+  obtain ⟨A,h,hl⟩ := S.exists_le_valuationSubring
+  have hj := LocalSubring.le_ofPrime x.R x.p
+  refine ⟨A,hj.trans h,?_⟩
+  letI : IsLocalHom (Subring.inclusion h) := hl
+  have h₁ := maximalIdeal_comap (Subring.inclusion h)
+  have h₂ := IsLocalization.AtPrime.under_maximalIdeal S.toSubring x.p
+  change (maximalIdeal A).comap (Subring.inclusion (hj.trans h)) = x.p
+  change ((maximalIdeal A).comap (Subring.inclusion h)).comap (Subring.inclusion hj) = x.p
+  exact (congrArg (Ideal.comap (Subring.inclusion hj)) h₁).trans h₂
+
+private lemma vp_compare {K : Type*} [Field K] (A B : ValuationSubring K) :
+    (vp A).le (vp B) ↔ A.toLocalSubring ≤ B.toLocalSubring := by
+  letI : IsLocalRing A.toSubring := A.toLocalSubring.isLocalRing
+  letI : IsLocalRing B.toSubring := B.toLocalSubring.isLocalRing
+  change (∃ h : A.toSubring ≤ B.toSubring, (maximalIdeal B).comap (Subring.inclusion h) = maximalIdeal A) ↔
+    ∃ h : A.toSubring ≤ B.toSubring, IsLocalHom (Subring.inclusion h)
+  constructor <;> rintro ⟨h,hh⟩ <;> refine ⟨h,?_⟩
+  · exact ((local_hom_TFAE (Subring.inclusion h)).out 4 0).mp hh
+  · letI := hh
+    exact maximalIdeal_comap _
 
 theorem OMA.solution : type_of% @OMA.S_mo_322164.main := by
   intro K _ x
-  obtain ⟨R, P, hP⟩ := x
   constructor
-  · intro hmax
-    haveI := hP
-    let L : LocalSubring K := LocalSubring.ofPrime R P
-    have hmem : ∀ r : R, (Subring.inclusion (LocalSubring.le_ofPrime R P) r) ∈
-        IsLocalRing.maximalIdeal L.toSubring ↔ r ∈ P := fun r =>
-      IsLocalization.AtPrime.to_map_mem_maximal_iff L.toSubring P r
-    have hcomap : (IsLocalRing.maximalIdeal L.toSubring).comap
-        (Subring.inclusion (LocalSubring.le_ofPrime R P)) = P := by
-      ext r; exact hmem r
-    have hLR : L.toSubring ≤ R := by
-      obtain ⟨h, _⟩ := hmax ⟨L.toSubring, IsLocalRing.maximalIdeal L.toSubring, inferInstance⟩
-        ⟨LocalSubring.le_ofPrime R P, hcomap⟩
-      exact h
-    have hRL : R ≤ L.toSubring := LocalSubring.le_ofPrime R P
-    have hLReq : L.toSubring = R := le_antisymm hLR hRL
-    have hmaxL : IsMax L := by
-      intro S hS
-      obtain ⟨hh, hloc⟩ := hS
-      have hle : (⟨R, P, hP⟩ : OMA.S_mo_322164.Pair K).le
-          ⟨S.toSubring, IsLocalRing.maximalIdeal S.toSubring, inferInstance⟩ := by
-        refine ⟨hRL.trans hh, ?_⟩
-        ext r
-        rw [Ideal.mem_comap]
-        rw [← hmem r]
-        simp only [IsLocalRing.mem_maximalIdeal, mem_nonunits_iff]
-        rw [IsLocalRing.mem_maximalIdeal, mem_nonunits_iff, not_iff_not]
-        exact (isUnit_map_iff (Subring.inclusion hh)
-          (Subring.inclusion (LocalSubring.le_ofPrime R P) r))
-      obtain ⟨h2, _⟩ := hmax _ hle
-      have : S = L := LocalSubring.toSubring_injective (le_antisymm (h2.trans hLReq.symm.le) hh)
-      rw [this]
-    obtain ⟨B, hB⟩ := LocalSubring.exists_valuationRing_of_isMax hmaxL
-    have key : ∀ (B : ValuationSubring K) (L : LocalSubring K), B.toLocalSubring = L →
-        ∀ (z : K) (hz : z ∈ L.toSubring),
-          (⟨z, hz⟩ : L.toSubring) ∈ IsLocalRing.maximalIdeal L.toSubring ↔ z ∈ B.nonunits := by
-      intro B L h
-      subst h
-      intro z hz
-      exact (B.coe_mem_nonunits_iff (a := ⟨z, hz⟩)).symm
-    refine ⟨B, (congrArg LocalSubring.toSubring hB).trans hLReq, fun r => ?_⟩
-    rw [← hmem r]
-    exact key B L hB r.1 (hRL r.2)
-  · rintro ⟨A, hA, hnon⟩ y ⟨h, hy⟩
-    obtain ⟨S, Q, hQ⟩ := y
-    simp only at hA hnon h hy
-    have hSR : S ≤ R := by
-      intro z hz
-      by_contra hzR
-      have hzA : z ∉ A := fun hh => hzR (hA ▸ hh)
-      have hz0 : z ≠ 0 := fun e => hzR (e ▸ R.zero_mem)
-      have hinv : z⁻¹ ∈ A.nonunits := A.inv_mem_nonunits_iff.mpr (Or.inr hzA)
-      have hinvA : z⁻¹ ∈ A := A.nonunits_subset hinv
-      have hinvR : z⁻¹ ∈ R := hA ▸ hinvA
-      have hmem : (⟨z⁻¹, hinvR⟩ : R) ∈ P := (hnon ⟨z⁻¹, hinvR⟩).mpr hinv
-      have h1 : (⟨z⁻¹, h hinvR⟩ : S) ∈ Q := by
-        rw [← hy] at hmem
-        exact hmem
-      have : (1 : S) ∈ Q := by
-        have := Q.mul_mem_left (⟨z, hz⟩ : S) h1
-        convert this using 1
-        apply Subtype.ext
-        simp [hz0]
-      exact hQ.ne_top ((Ideal.eq_top_iff_one _).mpr this)
-    refine ⟨hSR, ?_⟩
-    ext z
-    rw [Ideal.mem_comap]
-    have := congrArg (fun I => (⟨z.1, hSR z.2⟩ : R) ∈ I) hy
-    simp only [Ideal.mem_comap] at this
-    exact Iff.of_eq this.symm
+  · intro h
+    obtain ⟨A,hA⟩ := extend_pair x
+    obtain ⟨k,_⟩ := h _ hA
+    obtain ⟨j,hj⟩ := hA
+    refine ⟨A,le_antisymm k j,fun r => ?_⟩
+    rw [← hj]
+    exact A.coe_mem_nonunits_iff.symm
+  · rintro ⟨A,hA,hp⟩
+    have he : x = vp A := by
+      cases x with
+      | mk R p hi =>
+        dsimp at hA hp
+        subst R
+        have hh : p = maximalIdeal A := Ideal.ext fun r => (hp r).trans A.coe_mem_nonunits_iff
+        subst p
+        rfl
+    subst x
+    intro y hy
+    obtain ⟨B,hB⟩ := extend_pair y
+    have hAB := (vp_compare A B).mp (chain hy hB)
+    exact chain hB ((vp_compare B A).mpr (A.isMax_toLocalSubring hAB))
+

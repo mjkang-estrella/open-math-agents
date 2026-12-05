@@ -1,25 +1,22 @@
 import OMAStatements.S_arxiv_1807_02388
-import Mathlib
+
+open OMA.S_arxiv_1807_02388 Function
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_1807_02388.main := by
   intro I L _ _ X _ f θ γ i j hi hfix m _
-  have hb : OMA.S_arxiv_1807_02388.decoratedGenerator X f θ γ i = f i := by
-    unfold OMA.S_arxiv_1807_02388.decoratedGenerator; rw [dif_pos hi]
-  rw [hb]
-  have hθ : ∀ (n : ℕ) (z : L), θ ((fun x : L => ⁅f i, x⁆)^[n] z) = (fun x : L => ⁅f i, x⁆)^[n] (θ z) := by
-    intro n
-    induction n with
-    | zero => intro z; rfl
-    | succ n ih =>
-      intro z
-      rw [Function.iterate_succ_apply', Function.iterate_succ_apply', LieEquiv.map_lie, hfix, ih]
-  have hadd : ∀ (n : ℕ) (u v : L) (c : ℂ), (fun x : L => ⁅f i, x⁆)^[n] (u + c • v) = (fun x : L => ⁅f i, x⁆)^[n] u + c • (fun x : L => ⁅f i, x⁆)^[n] v := by
-    intro n
-    induction n with
-    | zero => intro u v c; rfl
-    | succ n ih =>
-      intro u v c
-      rw [Function.iterate_succ_apply', Function.iterate_succ_apply', Function.iterate_succ_apply', ih, lie_add, lie_smul]
+  let D := fun x : L => ⁅f i,x⁆
+  have hD (x y : L) (a : ℂ) : D (x+a • θ y) = D x + a • θ (D y) := by
+    dsimp [D]
+    rw [lie_add, lie_smul, θ.map_lie, hfix]
+  have H (m : ℕ) (x y : L) (a : ℂ) :
+      D^[m] (x+a • θ y) = D^[m] x + a • θ (D^[m] y) := by
+    induction m with
+    | zero => rfl
+    | succ m ih =>
+      simp only [iterate_succ_apply', ih, hD]
+  unfold decoratedGenerator
+  rw [dif_pos hi]
   by_cases hj : j ∈ X
-  · rw [dif_pos hj]; unfold OMA.S_arxiv_1807_02388.decoratedGenerator; rw [dif_pos hj]
-  · rw [dif_neg hj]; unfold OMA.S_arxiv_1807_02388.decoratedGenerator; rw [dif_neg hj, hadd, hθ]
+  · simp [hj]
+  · rw [dif_neg hj, dif_neg hj]
+    exact H m _ _ _

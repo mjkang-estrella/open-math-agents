@@ -1,74 +1,53 @@
 import OMAStatements.S_mo_430389
+import Mathlib
 
-open Filter Set Topology
+open Filter Set
+open scoped unitInterval Topology
 
 theorem OMA.solution : type_of% @OMA.S_mo_430389.main := by
-  intro u f hcont hlim
   classical
-  let U : ℕ → Set (OMA.S_mo_430389.I × OMA.S_mo_430389.I) := fun N =>
-    {p | 0 < p.2.val ∧ ∃ m ≥ N, ∃ k ≥ N, p.2.val / 2 < dist (u m p.1) (u k p.1)}
-  have hU_open : ∀ N, IsOpen (U N) := by
-    intro N
-    have h1 : IsOpen {p : OMA.S_mo_430389.I × OMA.S_mo_430389.I | (0 : ℝ) < p.2.val} :=
-      isOpen_lt continuous_const (continuous_subtype_val.comp continuous_snd)
-    have h2 : IsOpen {p : OMA.S_mo_430389.I × OMA.S_mo_430389.I |
-        ∃ m ≥ N, ∃ k ≥ N, p.2.val / 2 < dist (u m p.1) (u k p.1)} := by
-      have heq : {p : OMA.S_mo_430389.I × OMA.S_mo_430389.I |
-          ∃ m ≥ N, ∃ k ≥ N, p.2.val / 2 < dist (u m p.1) (u k p.1)} =
-          ⋃ (m : ℕ) (_ : m ≥ N) (k : ℕ) (_ : k ≥ N),
-            {p : OMA.S_mo_430389.I × OMA.S_mo_430389.I |
-              p.2.val / 2 < dist (u m p.1) (u k p.1)} := by
-        ext p; simp
-      rw [heq]
-      refine isOpen_iUnion fun m => isOpen_iUnion fun _ =>
-        isOpen_iUnion fun k => isOpen_iUnion fun _ => ?_
-      exact isOpen_lt
-        ((continuous_subtype_val.comp continuous_snd).div_const 2)
-        (((hcont m).comp continuous_fst).dist ((hcont k).comp continuous_fst))
-    exact h1.inter h2
-  have hU_anti : ∀ {a b}, a ≤ b → U b ⊆ U a := by
-    intro a b hab p ⟨hε, m, hm, k, hk, hlt⟩
-    exact ⟨hε, m, le_trans hab hm, k, le_trans hab hk, hlt⟩
-  have hex : ∀ p : OMA.S_mo_430389.I × OMA.S_mo_430389.I, ∃ N : ℕ, p ∉ U N := by
-    rintro ⟨x, ε⟩
-    by_cases hε : 0 < ε.val
-    · have h4 : 0 < ε.val / 4 := by linarith
-      obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp (hlim x) (ε.val / 4) h4
-      refine ⟨N, ?_⟩
-      rintro ⟨_, m, hm, k, hk, hlt⟩
-      have h1 : dist (u m x) (f x) < ε.val / 4 := hN m hm
-      have h2 : dist (u k x) (f x) < ε.val / 4 := hN k hk
-      have htri : dist (u m x) (u k x) ≤ dist (u m x) (f x) + dist (f x) (u k x) :=
-        dist_triangle _ _ _
-      rw [dist_comm (f x) (u k x)] at htri
-      linarith
-    · exact ⟨0, fun h => hε h.1⟩
-  let Ψ : OMA.S_mo_430389.I × OMA.S_mo_430389.I → ℕ := fun p => Nat.find (hex p)
-  refine ⟨Ψ, ?_, ?_⟩
-  · rw [lowerSemicontinuous_iff_isOpen_preimage]
-    intro n
-    have hpre : Ψ ⁻¹' Set.Ioi n = U n := by
-      ext p
-      simp only [Set.mem_preimage, Set.mem_Ioi, Ψ]
-      constructor
-      · intro hlt
-        exact not_not.mp (Nat.find_min (hex p) hlt)
-      · intro hpU
-        by_contra hle
-        push Not at hle
-        have hnotU : p ∉ U (Nat.find (hex p)) := Nat.find_spec (hex p)
-        exact hnotU (hU_anti hle hpU)
-    rw [hpre]
-    exact hU_open n
+  intro u f hu hf
+  let P : I × I → ℕ → Prop := fun w N =>
+    w.2.val = 0 ∨ ∀ m ≥ N, ∀ n ≥ N, dist (u m w.1) (u n w.1) ≤ w.2.val / 2
+  have ex (w : I × I) : ∃ N, P w N := by
+    by_cases h : w.2.val = 0
+    · exact ⟨0, Or.inl h⟩
+    have hε : 0 < w.2.val / 4 := div_pos (lt_of_le_of_ne w.2.property.1 (Ne.symm h)) (by norm_num)
+    obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp (hf w.1) _ hε
+    refine ⟨N, Or.inr fun m hm n hn => ?_⟩
+    have hd := dist_triangle (u m w.1) (f w.1) (u n w.1)
+    rw [dist_comm (f w.1)] at hd
+    linarith [hN m hm, hN n hn]
+  let Ψ : I × I → ℕ := fun w => Nat.find (ex w)
+  have hle (w : I × I) (N : ℕ) : Ψ w ≤ N ↔ P w N := by
+    constructor
+    · intro h
+      rcases Nat.find_spec (ex w) with hw|hw
+      · exact Or.inl hw
+      · exact Or.inr fun m hm n hn => hw m (h.trans hm) n (h.trans hn)
+    · exact Nat.find_min' (ex w)
+  refine ⟨Ψ, lowerSemicontinuous_iff_isClosed_preimage.mpr ?_, ?_⟩
+  · intro N
+    change IsClosed {w : I × I | Ψ w ≤ N}
+    simp only [hle]
+    have he : {w : I × I | P w N} =
+        {w | w.2.val = 0} ∪ ⋂ m, ⋂ (_ : m ≥ N), ⋂ n, ⋂ (_ : n ≥ N),
+          {w | dist (u m w.1) (u n w.1) ≤ w.2.val / 2} := by
+      ext w
+      simp [P]
+    change IsClosed {w | P w N}
+    rw [he]
+    have hv : Continuous (fun w : I × I => w.2.val) := continuous_subtype_val.comp continuous_snd
+    exact (isClosed_eq hv continuous_const).union
+      (isClosed_iInter fun m => isClosed_iInter fun _ => isClosed_iInter fun n =>
+        isClosed_iInter fun _ => isClosed_le
+          (((hu m).comp continuous_fst).dist ((hu n).comp continuous_fst))
+          (hv.div_const 2))
   · intro x ε hε m hm
-    have hnotU : (x, ε) ∉ U (Ψ (x, ε)) := Nat.find_spec (hex (x, ε))
-    have hle : ∀ k ≥ Ψ (x, ε), dist (u m x) (u k x) ≤ ε.val / 2 := by
-      intro k hk
-      by_contra hlt
-      push Not at hlt
-      exact hnotU ⟨hε, m, hm, k, hk, hlt⟩
-    have hdist_lim : Tendsto (fun k => dist (u m x) (u k x)) atTop (nhds (dist (u m x) (f x))) :=
-      tendsto_const_nhds.dist (hlim x)
-    have hfinal : dist (u m x) (f x) ≤ ε.val / 2 :=
-      le_of_tendsto hdist_lim (Filter.eventually_atTop.mpr ⟨Ψ (x, ε), hle⟩)
+    have hw := (hle (x, ε) m).mp hm
+    obtain h|h := hw
+    · linarith
+    have hh : dist (u m x) (f x) ≤ ε.val/2 := by
+      apply le_of_tendsto (tendsto_const_nhds.dist (hf x))
+      exact (eventually_ge_atTop m).mono fun n hn => h m le_rfl n hn
     linarith

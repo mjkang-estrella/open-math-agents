@@ -1,137 +1,87 @@
 import OMAStatements.S_arxiv_2012_02244
 
-theorem alg (n : ℕ) (P E : ℕ → ℝ) (c : ℝ) :
-    ∑ i ∈ Finset.range (n + 2), P i * ((if i + 1 < n + 2 then -E i else 0) +
-      (if 0 < i then E (i - 1) else 0) + (if i = 0 then -c else 0) +
-      (if i + 1 = n + 2 then c else 0)) +
-    ∑ i ∈ Finset.range (n + 2), (if i + 1 < n + 2 then E i * (P i - P (i + 1)) else 0) +
-    c * (P 0 - P (n + 1)) = 0 := by
-  have t1 : ∑ i ∈ Finset.range (n + 2), P i * (if i + 1 < n + 2 then -E i else 0) =
-      -∑ i ∈ Finset.range (n + 1), P i * E i := by
-    rw [Finset.sum_range_succ, ← Finset.sum_neg_distrib]
-    simp only [lt_self_iff_false, if_false, mul_zero, add_zero]
-    refine Finset.sum_congr rfl fun x hx => ?_
-    rw [if_pos (by simp at hx; omega)]; ring
-  have t2 : ∑ i ∈ Finset.range (n + 2), P i * (if 0 < i then E (i - 1) else 0) =
-      ∑ i ∈ Finset.range (n + 1), P (i + 1) * E i := by
-    rw [Finset.sum_range_succ']
-    simp
-  have t3 : ∑ i ∈ Finset.range (n + 2), P i * (if i = 0 then -c else 0) = -(c * P 0) := by
-    rw [Finset.sum_range_succ']
-    simp [mul_comm]
-  have t4 : ∑ i ∈ Finset.range (n + 2), P i * (if i + 1 = n + 2 then c else 0) = c * P (n + 1) := by
-    rw [Finset.sum_range_succ]
-    simp [mul_comm]
-  have h2 : ∑ i ∈ Finset.range (n + 2), (if i + 1 < n + 2 then E i * (P i - P (i + 1)) else 0) =
-      ∑ i ∈ Finset.range (n + 1), (E i * P i - E i * P (i + 1)) := by
-    rw [Finset.sum_range_succ]
-    simp only [lt_self_iff_false, if_false, add_zero]
-    refine Finset.sum_congr rfl fun x hx => ?_
-    rw [if_pos (by simp at hx; omega)]; ring
-  simp only [mul_add, Finset.sum_add_distrib]
-  rw [t1, t2, t3, t4, h2, Finset.sum_sub_distrib]
-  have e1 : ∀ i, P i * E i = E i * P i := fun i => mul_comm _ _
-  have e2 : ∀ i, P (i+1) * E i = E i * P (i+1) := fun i => mul_comm _ _
-  simp only [e1, e2]
+open OMA.S_arxiv_2012_02244
+
+namespace OMA.X_arxiv_2012_02244
+
+noncomputable def edge {k : ℕ} (q : Fin (k+1) → ℝ) (i : Fin k) :=
+  Real.exp (q i.castSucc - q i.succ)
+
+lemma H_eq {k : ℕ} (c : ℝ) (q p : Fin (k+1) → ℝ) :
+    H (k+1) c q p = (1/2)* ∑ i, p i^2 + ∑ i, edge q i + c*(q 0-q (Fin.last k)) := by
+  unfold H
+  congr 2
+  · rw [Fin.sum_univ_castSucc]
+    simp [edge, Fin.val_last, Fin.val_castSucc, Nat.succ_lt_succ_iff, Fin.isLt]
+    rfl
+
+lemma power {k : ℕ} (c : ℝ) (q p : Fin (k+1) → ℝ) :
+    ∑ i, p i * force (k+1) c q i +
+      (∑ i : Fin k, edge q i * (p i.castSucc - p i.succ)) + c*(p 0-p (Fin.last k)) = 0 := by
+  unfold force
+  simp only [mul_add, Finset.sum_add_distrib, mul_ite, mul_zero]
+  have out : (∑ i : Fin (k+1), if h : i.val+1 < k+1 then
+      p i * -Real.exp (q i - q ⟨i.val+1,h⟩) else 0) =
+      ∑ i : Fin k, -(p i.castSucc * edge q i) := by
+    rw [Fin.sum_univ_castSucc]
+    simp [edge, Fin.val_last, Fin.val_castSucc, Nat.succ_lt_succ_iff, Fin.isLt]
+    rfl
+  have inc : (∑ i : Fin (k+1), if h : 0 < i.val then
+      p i * Real.exp (q ⟨i.val-1,by omega⟩ - q i) else 0) =
+      ∑ i : Fin k, p i.succ * edge q i := by
+    rw [Fin.sum_univ_succ]
+    simp [edge, Fin.val_zero, Fin.val_succ]
+    rfl
+  simp only [mul_dite, mul_zero]
+  rw [out,inc]
+  have last (i : Fin (k+1)) : i.val+1=k+1 ↔ i=Fin.last k := by
+    rw [Fin.ext_iff]; simp
+  simp_rw [Fin.val_eq_zero_iff, last]
+  simp [mul_sub, Finset.sum_sub_distrib, mul_comm, Finset.sum_neg_distrib]
+  ring_nf
+  rw [Finset.sum_sub_distrib]
   ring
 
-open OMA.S_arxiv_2012_02244 in
-theorem Dzero (n : ℕ) [NeZero (n + 2)] (c : ℝ) (q p : Fin (n + 2) → ℝ) :
-    (1 / 2) * ∑ i, (2 * p i * force (n + 2) c q i) +
-    ∑ i : Fin (n + 2), (if h : i.val + 1 < n + 2 then
-        Real.exp (q i - q ⟨i.val + 1, h⟩) * (p i - p ⟨i.val + 1, h⟩) else 0) +
-    c * (p 0 - p (lastIdx (n + 2))) = 0 := by
-  let P : ℕ → ℝ := fun i => if h : i < n + 2 then p ⟨i, h⟩ else 0
-  let Q : ℕ → ℝ := fun i => if h : i < n + 2 then q ⟨i, h⟩ else 0
-  let E : ℕ → ℝ := fun i => Real.exp (Q i - Q (i + 1))
-  have key := alg n P E c
-  have ha : ∑ i, (2 * p i * force (n + 2) c q i) = 2 * ∑ i ∈ Finset.range (n + 2), P i *
-      ((if i + 1 < n + 2 then -E i else 0) + (if 0 < i then E (i - 1) else 0) +
-        (if i = 0 then -c else 0) + (if i + 1 = n + 2 then c else 0)) := by
-    rw [← Fin.sum_univ_eq_sum_range (fun i => P i *
-      ((if i + 1 < n + 2 then -E i else 0) + (if 0 < i then E (i - 1) else 0) +
-        (if i = 0 then -c else 0) + (if i + 1 = n + 2 then c else 0))), Finset.mul_sum]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    have hi := i.isLt
-    simp only [force, P, E, Q, hi, dif_pos]
-    by_cases h1 : i.val + 1 < n + 2 <;> by_cases h2 : 0 < i.val
-    · have h3 : i.val - 1 + 1 = i.val := by omega
-      have h4 : i.val - 1 < n + 2 := by omega
-      simp [h1, h2, h3, h4]
-      ring
-    · have h3 : i.val = 0 := by omega
-      obtain rfl : i = 0 := Fin.ext h3
-      simp [h1]
-      ring
-    · have h3 : i.val - 1 + 1 = i.val := by omega
-      have h4 : i.val - 1 < n + 2 := by omega
-      simp [h1, h2, h3, h4]
-      ring
-    · have h3 : i.val = 0 := by omega
-      obtain rfl : i = 0 := Fin.ext h3
-      simp [h1]
-      ring
-  have hb : ∑ i : Fin (n + 2), (if h : i.val + 1 < n + 2 then
-        Real.exp (q i - q ⟨i.val + 1, h⟩) * (p i - p ⟨i.val + 1, h⟩) else 0) =
-      ∑ i ∈ Finset.range (n + 2), (if i + 1 < n + 2 then E i * (P i - P (i + 1)) else 0) := by
-    rw [← Fin.sum_univ_eq_sum_range (fun i => (if i + 1 < n + 2 then E i * (P i - P (i + 1)) else 0))]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    have hi := i.isLt
-    by_cases h1 : i.val + 1 < n + 2
-    · simp only [P, E, Q, h1, hi, dif_pos, if_true]
-    · simp [h1]
-  have hc : P 0 - P (n + 1) = p 0 - p (lastIdx (n + 2)) := by
-    simp [P, lastIdx]
-  rw [ha, hb, ← hc]
-  linarith
+end OMA.X_arxiv_2012_02244
 
+open OMA.X_arxiv_2012_02244 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2012_02244.main := by
-  intro N _ hN c hc q p hq hp
-  obtain ⟨n, rfl⟩ : ∃ n, N = n + 2 := ⟨N - 2, by omega⟩
-  have hd : ∀ t, HasDerivAt (fun s => OMA.S_arxiv_2012_02244.H (n + 2) c (q s) (p s)) 0 t := by
-    intro t
-    have hA : HasDerivAt (fun s => (1 / 2 : ℝ) * ∑ i, p s i ^ 2)
-        ((1 / 2) * ∑ i, (2 * p t i * OMA.S_arxiv_2012_02244.force (n + 2) c (q t) i)) t := by
-      refine HasDerivAt.const_mul _ ?_
-      refine HasDerivAt.fun_sum (fun i _ => ?_)
-      have := (hasDerivAt_pow 2 (p t i)).comp t (hp t i)
-      refine HasDerivAt.congr_deriv this ?_
-      norm_num
-    have hB : HasDerivAt (fun s => ∑ i : Fin (n + 2), (if h : i.val + 1 < n + 2 then
-          Real.exp (q s i - q s ⟨i.val + 1, h⟩) else 0))
-        (∑ i : Fin (n + 2), (if h : i.val + 1 < n + 2 then
-          Real.exp (q t i - q t ⟨i.val + 1, h⟩) * (p t i - p t ⟨i.val + 1, h⟩) else 0)) t := by
-      refine HasDerivAt.fun_sum (fun i _ => ?_)
-      by_cases h : i.val + 1 < n + 2
-      · simp only [h, dif_pos]
-        exact ((hq t i).sub (hq t _)).exp
-      · simp only [h, dif_neg, not_false_eq_true]
-        exact hasDerivAt_const _ _
-    have hC : HasDerivAt (fun s => c * (q s 0 - q s (OMA.S_arxiv_2012_02244.lastIdx (n + 2))))
-        (c * (p t 0 - p t (OMA.S_arxiv_2012_02244.lastIdx (n + 2)))) t :=
-      ((hq t 0).sub (hq t _)).const_mul c
-    have := (hA.add hB).add hC
-    rw [← Dzero n c (q t) (p t)]
-    exact this
-  have hconst : ∀ t, OMA.S_arxiv_2012_02244.H (n + 2) c (q t) (p t) =
-      OMA.S_arxiv_2012_02244.H (n + 2) c (q 0) (p 0) := by
-    intro t
-    exact is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) t 0
-  refine ⟨hconst, fun t => ?_⟩
-  have hD : HasDerivAt (fun s => q s 0 - q s (OMA.S_arxiv_2012_02244.lastIdx (n + 2)))
-      (p t 0 - p t (OMA.S_arxiv_2012_02244.lastIdx (n + 2))) t := (hq t 0).sub (hq t _)
-  rw [hD.deriv, ← hconst t]
-  unfold OMA.S_arxiv_2012_02244.H
-  set a := p t 0
-  set b := p t (OMA.S_arxiv_2012_02244.lastIdx (n + 2))
-  have h0 : 0 ≠ OMA.S_arxiv_2012_02244.lastIdx (n + 2) := by
-    intro h; have := congrArg Fin.val h; simp [OMA.S_arxiv_2012_02244.lastIdx] at this
-  have hs : a ^ 2 + b ^ 2 ≤ ∑ i, p t i ^ 2 := by
-    have := Finset.sum_le_sum_of_subset_of_nonneg (f := fun i => p t i ^ 2)
-      (Finset.subset_univ {(0 : Fin (n + 2)), OMA.S_arxiv_2012_02244.lastIdx (n + 2)})
-      (fun i _ _ => sq_nonneg _)
-    rwa [Finset.sum_pair h0] at this
-  have he : 0 ≤ ∑ i : Fin (n + 2), (if h : i.val + 1 < n + 2 then
-      Real.exp (q t i - q t ⟨i.val + 1, h⟩) else 0) :=
-    Finset.sum_nonneg fun i _ => by split_ifs <;> positivity
-  nlinarith [sq_nonneg (a + b)]
+  intro N _ hN c _ q p dq dp
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show N ≠ 0 by omega)
+  let E (t : ℝ) := H (k+1) c (q t) (p t)
+  have dE (t : ℝ) : HasDerivAt E 0 t := by
+    have hk := (HasDerivAt.fun_sum (u := Finset.univ)
+      (fun (i : Fin (k+1)) _ => (dp t i).pow 2)).const_mul (1/2:ℝ)
+    have he := HasDerivAt.fun_sum (u := Finset.univ) (fun (i : Fin k) _ =>
+      ((dq t i.castSucc).sub (dq t i.succ)).exp)
+    have hb := ((dq t 0).sub (dq t (Fin.last k))).const_mul c
+    have h := (hk.add he).add hb
+    have eq : E = fun t => (1/2:ℝ)* ∑ i, (p t i)^2 + ∑ i, edge (q t) i + c*(q t 0-q t (Fin.last k)) :=
+      funext (fun t => H_eq c _ _)
+    rw [eq]
+    apply h.congr_deriv
+    simp only [Nat.reduceSub, pow_one, Nat.cast_ofNat, Pi.sub_apply]
+    have hh := power c (q t) (p t)
+    unfold edge at hh
+    simp_rw [mul_assoc (2:ℝ), ← Finset.mul_sum]
+    linarith
+  have cons := is_const_of_deriv_eq_zero (fun t => (dE t).differentiableAt) (fun t => (dE t).deriv)
+  refine ⟨fun t => cons t 0, ?_⟩
+  intro t
+  have derivΔ : deriv (fun s => q s 0-q s (lastIdx (k+1))) t = _ :=
+    ((dq t 0).sub (dq t (lastIdx (k+1)))).deriv
+  have eq := cons t 0
+  change H _ c (q t) (p t) = H _ c (q 0) (p 0) at eq
+  rw [derivΔ, ← eq]
+  change (p t 0 - p t (Fin.last k))^2 ≤ 4*(H (k+1) c (q t) (p t) - c*(q t 0-q t (Fin.last k)))
+  rw [H_eq]
+  have distinct : (0 : Fin (k+1)) ≠ Fin.last k := by
+    intro h
+    have hh := congrArg Fin.val h
+    simp at hh
+    omega
+  have bound := Finset.sum_le_sum_of_subset_of_nonneg (f := fun i => (p t i)^2)
+    (Finset.subset_univ ({0,Fin.last k} : Finset (Fin (k+1)))) (fun i _ _ => sq_nonneg _)
+  rw [Finset.sum_pair distinct] at bound
+  have pos : 0 ≤ ∑ i, edge (q t) i := Finset.sum_nonneg (fun i _ => (Real.exp_pos _).le)
+  nlinarith [sq_nonneg (p t 0 + p t (Fin.last k))]

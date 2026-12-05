@@ -1,123 +1,76 @@
 import OMAStatements.S_mo_50831
-import Mathlib
 
-namespace OMA.W285D
+open OMA.S_mo_50831
 
-def InD (m : ℕ) : Prop := 2 ∉ Nat.digits 3 m
+private def good (n : ℕ) := 2 ∉ Nat.digits 3 n
 
-lemma inD_zero : InD 0 := by simp [InD]
-
-lemma inD_rec (m : ℕ) (hm : 0 < m) : InD m ↔ m % 3 ≠ 2 ∧ InD (m / 3) := by
-  unfold InD
-  rw [Nat.digits_def' (by norm_num) hm]
-  simp only [List.mem_cons, not_or]
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨fun h => h1 h.symm, h2⟩
-  · rintro ⟨h1, h2⟩
-    exact ⟨fun h => h1 h.symm, h2⟩
-
-lemma inD_mod (m : ℕ) (h : InD m) : m % 3 ≠ 2 := by
-  rcases Nat.eq_zero_or_pos m with rfl | hm
-  · simp
-  · exact ((inD_rec m hm).1 h).1
-
-lemma inD_div (m : ℕ) (h : InD m) : InD (m / 3) := by
-  rcases Nat.eq_zero_or_pos m with rfl | hm
-  · simpa using h
-  · exact ((inD_rec m hm).1 h).2
-
-lemma inD_mk (x r : ℕ) (hr : r < 2) (hx : InD x) : InD (3 * x + r) := by
-  rcases Nat.eq_zero_or_pos (3 * x + r) with h0 | hm
-  · rw [h0]; exact inD_zero
-  · rw [inD_rec _ hm]
-    refine ⟨by omega, ?_⟩
-    have : (3 * x + r) / 3 = x := by omega
-    rw [this]; exact hx
-
-lemma noAP : ∀ b a m : ℕ, InD a → InD m → InD b → a + m = 2 * b → a = m := by
-  intro b
-  induction b using Nat.strong_induction_on with
-  | _ b ih =>
-    intro a m ha hm hb he
-    rcases Nat.eq_zero_or_pos b with rfl | hb0
-    · omega
-    have h1 := inD_mod a ha
-    have h2 := inD_mod m hm
-    have h3 := inD_mod b hb
-    have hr : a % 3 = m % 3 ∧ a / 3 + m / 3 = 2 * (b / 3) := by omega
-    have := ih (b / 3) (by omega) (a / 3) (m / 3) (inD_div a ha) (inD_div m hm) (inD_div b hb)
-      hr.2
+private lemma split_good (n : ℕ) : good n ↔ n%3 ≤ 1 ∧ good (n/3) := by
+  by_cases hz : n=0
+  · simp [hz,good]
+  · unfold good
+    rw [Nat.digits_def' (by decide) (Nat.pos_of_ne_zero hz)]
+    simp only [List.mem_cons, not_or]
+    apply and_congr_left
+    intro _
     omega
 
-lemma mkAP : ∀ m : ℕ, ∃ a b, InD a ∧ InD b ∧ a + m = 2 * b ∧ b ≤ m ∧ (b = m → InD m) := by
-  intro m
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    rcases Nat.eq_zero_or_pos m with rfl | hm0
-    · exact ⟨0, 0, inD_zero, inD_zero, rfl, le_rfl, fun _ => inD_zero⟩
-    obtain ⟨a0, b0, ha0, hb0, he, hle, himp⟩ := ih (m / 3) (by omega)
-    have hm : m = 3 * (m / 3) + m % 3 := by omega
-    have hr : m % 3 < 3 := Nat.mod_lt _ (by norm_num)
-    rcases (show m % 3 = 0 ∨ m % 3 = 1 ∨ m % 3 = 2 by omega) with h | h | h
-    · refine ⟨3 * a0 + 0, 3 * b0 + 0, inD_mk _ _ (by norm_num) ha0,
-        inD_mk _ _ (by norm_num) hb0, by omega, by omega, fun hb => ?_⟩
-      rw [inD_rec m hm0]
-      exact ⟨by omega, himp (by omega)⟩
-    · refine ⟨3 * a0 + 1, 3 * b0 + 1, inD_mk _ _ (by norm_num) ha0,
-        inD_mk _ _ (by norm_num) hb0, by omega, by omega, fun hb => ?_⟩
-      rw [inD_rec m hm0]
-      exact ⟨by omega, himp (by omega)⟩
-    · refine ⟨3 * a0 + 0, 3 * b0 + 1, inD_mk _ _ (by norm_num) ha0,
-        inD_mk _ _ (by norm_num) hb0, by omega, by omega, fun hb => ?_⟩
-      omega
+private lemma prog (n : ℕ) : ∀ a b, a ≤ n → good a → good b → good n → a+n=2*b → a=n := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro a b hle ha hb hn he
+    by_cases hz : n=0
+    · omega
+    obtain ⟨ha₀,ha'⟩ := (split_good _).mp ha
+    obtain ⟨hb₀,hb'⟩ := (split_good _).mp hb
+    obtain ⟨hn₀,hn'⟩ := (split_good _).mp hn
+    have hrem : a%3=n%3 ∧ a/3+n/3=2*(b/3) := by omega
+    have := ih (n/3) (by omega) (a/3) (b/3) (by omega) ha' hb' hn' hrem.2
+    omega
 
-end OMA.W285D
+private lemma cover (n : ℕ) : ∃ a b, a≤n ∧ b≤n ∧ good a ∧ good b ∧ a+n=2*b := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases hz : n=0
+    · subst n; exact ⟨0,0,le_rfl,le_rfl,by simp [good],by simp [good],rfl⟩
+    obtain ⟨a,b,ha,hb,ga,gb,he⟩ := ih (n/3) (by omega)
+    let i := if n%3=1 then 1 else 0
+    let j := if n%3=0 then 0 else 1
+    have hij : i≤1 ∧ j≤1 ∧ i+n%3=2*j ∧ i≤n%3 ∧ j≤n%3 := by dsimp [i,j]; split_ifs <;> omega
+    refine ⟨3*a+i,3*b+j,by omega,by omega,(split_good _).mpr ⟨by omega,?_⟩,
+      (split_good _).mpr ⟨by omega,?_⟩,by omega⟩
+    · rwa [show (3*a+i)/3=a by omega]
+    · rwa [show (3*b+j)/3=b by omega]
 
-open OMA.W285D in
 theorem OMA.solution : type_of% @OMA.S_mo_50831.main := by
+  classical
   intro n
   induction n with
   | zero => rfl
   | succ n ih =>
-    have hmem : ∀ x, x ∈ OMA.S_mo_50831.greedyList n ↔ 1 ≤ x ∧ x ≤ n ∧ InD (x - 1) := by
-      intro x
-      rw [ih, List.mem_filter, List.mem_range']
-      simp only [OMA.S_mo_50831.cantor, decide_eq_true_eq, InD]
+    have mem (k : ℕ) : k ∈ greedyList n ↔ 1 ≤ k ∧ k ≤ n ∧ good (k-1) := by
+      rw [ih, List.mem_filter]
+      simp only [List.mem_range'_1,cantor,decide_eq_true_eq,good]
       constructor
-      · rintro ⟨⟨i, hi, rfl⟩, h⟩
-        exact ⟨by omega, by omega, h⟩
-      · rintro ⟨h1, h2, h3⟩
-        exact ⟨⟨x - 1, by omega, by omega⟩, h3⟩
-    rw [OMA.S_mo_50831.greedyList, List.range'_1_concat, List.filter_append, ← ih]
-    by_cases hD : InD n
-    · have hc : ¬ ∃ a ∈ OMA.S_mo_50831.greedyList n, ∃ b ∈ OMA.S_mo_50831.greedyList n,
-          a + (n + 1) = 2 * b := by
-        rintro ⟨a, ha, b, hb, he⟩
-        rw [hmem] at ha hb
-        have := noAP (b - 1) (a - 1) n ha.2.2 hD hb.2.2 (by omega)
+      · rintro ⟨⟨h,h'⟩,hg⟩
+        exact ⟨h,by omega,hg⟩
+      · rintro ⟨h,h',hg⟩
+        exact ⟨⟨h,by omega⟩,hg⟩
+    have obs : (∃ a ∈ greedyList n, ∃ b ∈ greedyList n, a+(n+1)=2*b) ↔ ¬ good n := by
+      constructor
+      · rintro ⟨a,ha,b,hb,he⟩ hn
+        obtain ⟨ha1,han,ga⟩ := (mem _).mp ha
+        obtain ⟨hb1,hbn,gb⟩ := (mem _).mp hb
+        have := prog n (a-1) (b-1) (by omega) ga gb hn (by omega)
         omega
-      rw [if_neg hc]
-      congr 1
-      have : OMA.S_mo_50831.cantor (n + 1) = true := by
-        simp only [OMA.S_mo_50831.cantor, decide_eq_true_eq]
-        rw [show n + 1 - 1 = n by omega]
-        exact hD
-      rw [add_comm 1 n]
-      simp [this]
-    · have hc : ∃ a ∈ OMA.S_mo_50831.greedyList n, ∃ b ∈ OMA.S_mo_50831.greedyList n,
-          a + (n + 1) = 2 * b := by
-        obtain ⟨a, b, ha, hb, he, hle, himp⟩ := mkAP n
-        have hbn : b < n := by
-          rcases Nat.lt_or_ge b n with h | h
-          · exact h
-          · exact absurd (himp (by omega)) hD
-        refine ⟨a + 1, ?_, b + 1, ?_, by omega⟩
-        · rw [hmem]; exact ⟨by omega, by omega, by simpa using ha⟩
-        · rw [hmem]; exact ⟨by omega, by omega, by simpa using hb⟩
-      rw [if_pos hc]
-      have : OMA.S_mo_50831.cantor (1 + n) = false := by
-        simp only [OMA.S_mo_50831.cantor, decide_eq_false_iff_not]
-        rw [show 1 + n - 1 = n by omega]
-        exact hD
-      simp [this]
+      · intro hn
+        obtain ⟨a,b,ha,hb,ga,gb,he⟩ := cover n
+        have han : a<n := lt_of_le_of_ne ha (by rintro rfl; contradiction)
+        have hbn : b<n := lt_of_le_of_ne hb (by rintro rfl; contradiction)
+        exact ⟨a+1,(mem _).mpr ⟨by omega,by omega,by simpa using ga⟩,
+          b+1,(mem _).mpr ⟨by omega,by omega,by simpa using gb⟩,by omega⟩
+    rw [greedyList,if_congr obs rfl rfl,List.range'_concat,List.filter_append,ih]
+    have hcast : cantor (n+1) = decide (good n) := by
+      unfold cantor good
+      by_cases h : 2 ∈ Nat.digits 3 n <;> simp [h]
+    rw [Nat.one_mul,Nat.add_comm 1 n]
+    by_cases hg : good n <;> simp [hg,hcast,List.filter_cons]

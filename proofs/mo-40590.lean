@@ -1,70 +1,65 @@
 import OMAStatements.S_mo_40590
-import Mathlib
 
--- Credit: argument from the comments on https://mathoverflow.net/questions/40590
--- (Jeff Schenker's Jordan-block counterexample). Take X = ℂ × ℂ with the sup norm and
--- K(x,y) = (y,0). Then K² = 0, spec K = {0}, so d(-1, spec K) = 1,
--- but (I+K)⁻¹(x,y) = (x-y,y) has norm 2.
-
-namespace MO40590
-
-noncomputable def Kc : (ℂ × ℂ) →L[ℂ] (ℂ × ℂ) :=
-  (ContinuousLinearMap.inl ℂ ℂ ℂ).comp (ContinuousLinearMap.snd ℂ ℂ ℂ)
-
-lemma Kc_apply (v : ℂ × ℂ) : Kc v = (v.2, 0) := by
-  simp [Kc]
-
-lemma Kc_compact : IsCompactOperator Kc := by
-  have hb : Bornology.IsBounded (Kc '' Metric.ball (0 : ℂ × ℂ) 1) :=
-    Kc.lipschitz.isBounded_image Metric.isBounded_ball
-  refine ⟨closure (Kc '' Metric.ball (0 : ℂ × ℂ) 1), hb.isCompact_closure, ?_⟩
-  exact Filter.mem_of_superset (Metric.ball_mem_nhds _ one_pos)
-    (fun x hx => subset_closure ⟨x, hx, rfl⟩)
-
-lemma Kc_inj : Function.Injective (ContinuousLinearMap.id ℂ (ℂ × ℂ) + Kc) := by
-  intro a b h
-  have h1 := congrArg Prod.fst h
-  have h2 := congrArg Prod.snd h
-  simp [Kc_apply] at h1 h2
-  exact Prod.ext (by linear_combination h1 - h2) h2
-
-lemma spec_sub : spectrum ℂ Kc ⊆ {0} := by
-  intro z hz
-  by_contra hne
-  have hz0 : z ≠ 0 := by simpa using hne
-  apply (spectrum.mem_iff.mp hz)
-  rw [isUnit_iff_exists]
-  refine ⟨(z ^ 2)⁻¹ • (algebraMap ℂ ((ℂ × ℂ) →L[ℂ] (ℂ × ℂ)) z + Kc), ?_, ?_⟩ <;>
-  · ext v <;> simp [Kc_apply, Algebra.algebraMap_eq_smul_one] <;>
-      (try field_simp) <;> (try ring)
-
-end MO40590
+open ContinuousLinearMap
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_40590.main) := by
   intro h
-  obtain ⟨L, hL1, hL2, hn⟩ := h (ℂ × ℂ) MO40590.Kc MO40590.Kc_compact MO40590.Kc_inj
-  have hLv : ∀ v : ℂ × ℂ, L v = (v.1 - v.2, v.2) := by
-    intro v
-    have e : (ContinuousLinearMap.id ℂ (ℂ × ℂ) + MO40590.Kc) (v.1 - v.2, v.2) = v := by
-      refine Prod.ext ?_ ?_ <;> simp [MO40590.Kc_apply]
-    have := DFunLike.congr_fun hL1 (v.1 - v.2, v.2)
-    rw [ContinuousLinearMap.comp_apply, e] at this
-    simpa using this
-  have e2 : ‖L ((1 : ℂ), (-1 : ℂ))‖ = 2 := by
-    rw [hLv]
-    simp [Prod.norm_def]
+  let X := ℂ × ℂ
+  let K : X →L[ℂ] X := ((2 : ℂ) • snd ℂ ℂ ℂ).prod 0
+  have hK (x : X) : K x = (2 * x.2, 0) := by rfl
+  have hc : IsCompactOperator K := by
+    have hi : IsCompactOperator (_root_.id : X → X) :=
+      (isCompactOperator_id_iff_finiteDimensional (𝕜 := ℂ)).mpr inferInstance
+    exact hi.comp_clm K
+  have hn : IsNilpotent K := by
+    refine ⟨2, ?_⟩
+    apply ContinuousLinearMap.ext
+    intro x
+    simp [pow_two, hK]
+    rfl
+  have hi : Function.Injective (ContinuousLinearMap.id ℂ X + K) := by
+    intro x y hxy
+    have h₁ := congrArg Prod.fst hxy
+    have h₂ := congrArg Prod.snd hxy
+    simp only [add_apply, id_apply, hK] at h₁ h₂
+    change x.1 + 2 * x.2 = y.1 + 2 * y.2 at h₁
+    change x.2 + 0 = y.2 + 0 at h₂
+    simp only [add_zero] at h₂
+    exact Prod.ext (add_right_cancel (h₂ ▸ h₁)) h₂
+  have hs : spectrum ℂ K = {0} := by
+    ext z
+    rw [Set.mem_singleton_iff, spectrum.mem_iff]
+    constructor
+    · intro hz
+      by_contra hnonzero
+      refine hz ?_
+      rw [sub_eq_add_neg]
+      exact hn.neg.isUnit_add_left_of_commute ((isUnit_iff_ne_zero.mpr hnonzero).map _) 
+        (Algebra.commute_algebraMap_left _ _).symm
+    · rintro rfl
+      simpa using (hn.neg.not_isUnit : ¬ IsUnit (-K))
+  obtain ⟨L, hL, _, hnorm⟩ := h X K hc hi
+  have hnorm' : ‖L‖ = 1 := by
+    simpa [hs, Metric.infDist_singleton, dist_eq_norm] using hnorm
+  let x : X := (-2, 1)
+  have hval := DFunLike.congr_fun hL x
+  have hx : (ContinuousLinearMap.id ℂ X + K) x = (0, 1) := by
+    simp only [add_apply, id_apply, hK]
+    apply Prod.ext
+    · change (-2 : ℂ) + 2 * 1 = 0
+      norm_num
+    · change (1 : ℂ) + 0 = 1
+      simp
+  change L ((ContinuousLinearMap.id ℂ X + K) x) = x at hval
+  rw [hx] at hval
+  have hbound := L.le_opNorm (0, 1)
+  rw [hval, hnorm'] at hbound
+  have hfst : (2 : ℝ) ≤ ‖x‖ := by
+    change (2 : ℝ) ≤ max ‖(-2 : ℂ)‖ ‖(1 : ℂ)‖
     norm_num
-  have e3 : ‖((1 : ℂ), (-1 : ℂ))‖ = 1 := by
-    simp [Prod.norm_def]
-  have h1 : ‖L ((1 : ℂ), (-1 : ℂ))‖ ≤ ‖L‖ * ‖((1 : ℂ), (-1 : ℂ))‖ := L.le_opNorm _
-  rw [e2, e3] at h1
-  have hne : (spectrum ℂ MO40590.Kc).Nonempty := spectrum.nonempty _
-  have hspec : spectrum ℂ MO40590.Kc = {0} :=
-    Set.Subset.antisymm MO40590.spec_sub (by
-      obtain ⟨z, hz⟩ := hne
-      have : z = 0 := MO40590.spec_sub hz
-      subst this
-      simpa using hz)
-  rw [hspec, Metric.infDist_singleton] at hn
-  norm_num at hn
+  have hunit : ‖((0, 1) : X)‖ = 1 := by
+    change max ‖(0 : ℂ)‖ ‖(1 : ℂ)‖ = 1
+    simp
+  rw [hunit] at hbound
+  norm_num at hfst hbound ⊢
   linarith

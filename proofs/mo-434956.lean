@@ -1,162 +1,121 @@
 import OMAStatements.S_mo_434956
 
-namespace OMA.P_mo_434956
-
-open OMA.S_mo_434956
-
-universe u v
-
-/-- A `C¹` straightening map `Ψ : E → E` with derivative the identity at `a`, such that `Ψ x`
-lies in the kernel of `f'` exactly when `f x = f a`. -/
-theorem key {E : Type u} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    {F : Type v} [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
-    (f : E → F) (hf : ContDiff ℝ 1 f) (a : E) (f' : E →L[ℝ] F) (hf' : HasFDerivAt f f' a)
-    (hsurj : Function.Surjective f')
-    (hker : (LinearMap.ker (f' : E →ₗ[ℝ] F)).ClosedComplemented) :
-    ∃ Ψ : E → E, ContDiff ℝ 1 Ψ ∧ HasFDerivAt Ψ (ContinuousLinearMap.id ℝ E) a ∧ Ψ a = 0 ∧
-      ∀ x, (Ψ x ∈ LinearMap.ker (f' : E →ₗ[ℝ] F) ↔ f x = f a) := by
-  obtain ⟨P, hP⟩ := hker
-  have hrange : LinearMap.range (f' : E →ₗ[ℝ] F) = ⊤ := LinearMap.range_eq_top.2 hsurj
-  have hPr : LinearMap.range (P : E →ₗ[ℝ] LinearMap.ker (f' : E →ₗ[ℝ] F)) = ⊤ :=
-    LinearMap.range_eq_of_proj hP
-  have hc : IsCompl (LinearMap.ker (f' : E →ₗ[ℝ] F))
-      (LinearMap.ker (P : E →ₗ[ℝ] LinearMap.ker (f' : E →ₗ[ℝ] F))) :=
-    LinearMap.isCompl_of_proj hP
-  let e : E ≃L[ℝ] F × LinearMap.ker (f' : E →ₗ[ℝ] F) :=
-    ContinuousLinearMap.equivProdOfSurjectiveOfIsCompl f' P hrange hPr hc
-  have he : ∀ x, e x = (f' x, P x) := fun x =>
-    ContinuousLinearMap.equivProdOfSurjectiveOfIsCompl_apply hrange hPr hc x
-  have hy : ∀ y : F × LinearMap.ker (f' : E →ₗ[ℝ] F), f' (e.symm y) = y.1 := by
-    intro y
-    have := congrArg Prod.fst (he (e.symm y))
-    rw [ContinuousLinearEquiv.apply_symm_apply] at this
-    exact this.symm
-  refine ⟨fun x => e.symm (f x - f a, P (x - a)), ?_, ?_, ?_, ?_⟩
-  · exact e.symm.contDiff.comp
-      ((hf.sub contDiff_const).prodMk (P.contDiff.comp (contDiff_id.sub contDiff_const)))
-  · have h2 : HasFDerivAt (fun x => f x - f a) f' a := hf'.sub_const (f a)
-    have h3 : HasFDerivAt (fun x => P (x - a)) P a := by
-      have h := (P.hasFDerivAt (x := a)).sub_const (P a)
-      simpa [map_sub] using h
-    have h4 := e.symm.hasFDerivAt.comp a (h2.prodMk h3)
-    have hder : (e.symm : F × LinearMap.ker (f' : E →ₗ[ℝ] F) →L[ℝ] E).comp (f'.prod P) =
-        ContinuousLinearMap.id ℝ E := by
-      ext x
-      have := e.symm_apply_apply x
-      rw [he] at this
-      simpa using this
-    rw [hder] at h4
-    exact h4
-  · simp
-  · intro x
-    constructor
-    · intro h
-      have h0 : f' (e.symm (f x - f a, P (x - a))) = 0 := LinearMap.mem_ker.1 h
-      rw [hy] at h0
-      exact sub_eq_zero.1 h0
-    · intro h
-      have h1 : e.symm (f x - f a, P (x - a)) =
-          ((P (x - a) : LinearMap.ker (f' : E →ₗ[ℝ] F)) : E) := by
-        rw [h, sub_self]
-        apply e.symm_apply_eq.2
-        rw [he]
-        have hk : f' ((P (x - a) : LinearMap.ker (f' : E →ₗ[ℝ] F)) : E) = 0 :=
-          LinearMap.mem_ker.1 (P (x - a)).2
-        rw [hk, hP]
-      show e.symm (f x - f a, P (x - a)) ∈ _
-      rw [h1]
-      exact (P (x - a)).2
-
-/-- Turn a `C¹` map with derivative the identity at `a` into a `C¹` chart. -/
-theorem chart {E : Type u} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    (Ψ : E → E) (hΨ : ContDiff ℝ 1 Ψ) (a : E)
-    (hΨ' : HasFDerivAt Ψ (ContinuousLinearMap.id ℝ E) a) :
-    ∃ φ : OpenPartialHomeomorph E E, (⇑φ = Ψ) ∧ a ∈ φ.source ∧ ContDiffOn ℝ 1 φ φ.source ∧
-      ContDiffOn ℝ 1 φ.symm φ.target ∧ φ a ∈ φ.target ∧
-      HasFDerivAt φ.symm (ContinuousLinearMap.id ℝ E) (φ a) := by
-  have h1 : (1 : WithTop ℕ∞) ≠ 0 := by simp
-  have h2 : (1 : WithTop ℕ∞) ≠ ((⊤ : ℕ∞) : WithTop ℕ∞) := by simp
-  have hΨ'' : HasFDerivAt Ψ ((ContinuousLinearEquiv.refl ℝ E : E ≃L[ℝ] E) : E →L[ℝ] E) a := hΨ'
-  let φ₀ : OpenPartialHomeomorph E E :=
-    (hΨ.contDiffAt (x := a)).toOpenPartialHomeomorph Ψ hΨ'' h1
-  have ha0 : a ∈ φ₀.source := ContDiffAt.mem_toOpenPartialHomeomorph_source _ _ h1
-  have ha0' : φ₀ a ∈ φ₀.target := φ₀.map_source ha0
-  have hsymm_a : φ₀.symm (φ₀ a) = a := φ₀.left_inv ha0
-  have hΨφ : (φ₀ : E → E) = Ψ := rfl
-  have hd0 : HasFDerivAt φ₀ ((ContinuousLinearEquiv.refl ℝ E : E ≃L[ℝ] E) : E →L[ℝ] E)
-      (φ₀.symm (φ₀ a)) := by rw [hsymm_a]; exact hΨ''
-  have hsymm_cd : ContDiffAt ℝ 1 φ₀.symm (φ₀ a) :=
-    φ₀.contDiffAt_symm ha0' hd0 (by rw [hsymm_a]; exact hΨ.contDiffAt)
-  refine ⟨φ₀.restrContDiff ℝ 1 h2, hΨφ, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [OpenPartialHomeomorph.restrContDiff_source]
-    exact ⟨ha0, hΨ.contDiffAt, hsymm_cd⟩
-  · exact φ₀.contDiffOn_restrContDiff_source ℝ h2
-  · exact φ₀.contDiffOn_restrContDiff_target ℝ h2
-  · rw [OpenPartialHomeomorph.restrContDiff_target]
-    refine ⟨ha0', hsymm_cd, ?_⟩
-    show ContDiffAt ℝ 1 φ₀ (φ₀.symm (φ₀ a))
-    rw [hsymm_a]
-    exact hΨ.contDiffAt
-  · exact φ₀.hasFDerivAt_symm ha0' hd0
-
-/-! Controls for the definitions of the statement. -/
-
-end OMA.P_mo_434956
-
+open OMA.S_mo_434956 Set Filter in
+open scoped Topology ContDiff in
+set_option maxHeartbeats 3000000 in
 theorem OMA.solution : type_of% @OMA.S_mo_434956.main := by
   intro E _ _ _ F _ _ _ f a hf hsurj hker
-  have hfa : HasFDerivAt f (fderiv ℝ f a) a := (hf.differentiable (by simp) a).hasFDerivAt
-  obtain ⟨Ψ, hΨ, hΨ', hΨa, hΨK⟩ :=
-    OMA.P_mo_434956.key f hf a (fderiv ℝ f a) hfa hsurj hker
-  obtain ⟨φ, hφΨ, haφ, hφ1, hφ2, hφt, hφ3⟩ := OMA.P_mo_434956.chart Ψ hΨ a hΨ'
-  have hS : ∀ x, x ∈ f ⁻¹' {f a} ↔ φ x ∈ LinearMap.ker (fderiv ℝ f a : E →ₗ[ℝ] F) := by
-    intro x
-    rw [hφΨ]
-    exact (hΨK x).symm
-  have hφa : φ a = 0 := by rw [hφΨ]; exact hΨa
-  refine ⟨⟨(hS a).2 (by rw [hφa]; exact Submodule.zero_mem _), φ,
-    LinearMap.ker (fderiv ℝ f a : E →ₗ[ℝ] F), haφ, hφ1, hφ2, hker, fun x _ => hS x, ?_⟩, ?_⟩
-  · have hfd : fderiv ℝ φ a = ContinuousLinearMap.id ℝ E := by
-      rw [hφΨ]; exact hΨ'.fderiv
-    rw [hfd]
+  let D := fderiv ℝ f a
+  let K := D.ker
+  obtain ⟨P, hP⟩ := hker
+  let L := D.prod P
+  have hLker : L.ker = ⊥ := by
+    apply le_antisymm ?_ bot_le
+    intro x hx
+    have he : L x = 0 := hx
+    have hD : D x = 0 := congrArg Prod.fst he
+    have hPx : P x = 0 := congrArg Prod.snd he
+    have hPK : P x = (⟨x, hD⟩ : K) := hP ⟨x, hD⟩
+    exact (Submodule.mem_bot ℝ).mpr (congrArg Subtype.val (hPK.symm.trans hPx))
+  have hLrange : L.range = ⊤ := by
+    apply LinearMap.range_eq_top.mpr
+    rintro ⟨y, z⟩
+    obtain ⟨x, hx⟩ := hsurj y
+    let k : K := z - P x
+    refine ⟨x + (k : E), Prod.ext ?_ ?_⟩
+    · change D (x + (k : E)) = y
+      rw [map_add, hx, show D (k : E) = 0 from k.property, add_zero]
+    · change P (x + (k : E)) = z
+      rw [map_add, hP k]
+      dsimp only [k]
+      exact add_sub_cancel ..
+  let e := ContinuousLinearEquiv.ofBijective L hLker hLrange
+  let G (x : E) := (f x - f a, P (x - a))
+  let g (x : E) : E := e.symm (G x)
+  have hg₀ : g a = 0 := by simp [g, G]
+  have hg : ContDiff ℝ 1 g := by
+    apply e.symm.toContinuousLinearMap.contDiff.comp
+    exact (hf.sub contDiff_const).prodMk (P.contDiff.comp (contDiff_id.sub contDiff_const))
+  have hfd : HasFDerivAt f D a := hf.contDiffAt.differentiableAt_one.hasFDerivAt
+  have hGd : HasFDerivAt G L a :=
+    hfd.sub_const (f a) |>.prodMk (P.hasFDerivAt.comp a ((hasFDerivAt_id a).sub_const a))
+  let ident : E ≃L[ℝ] E := ContinuousLinearEquiv.refl ℝ E
+  have hgd : HasFDerivAt g (ident : E →L[ℝ] E) a := by
+    have h := e.symm.toContinuousLinearMap.hasFDerivAt.comp a hGd
+    have he : e.symm.toContinuousLinearMap.comp L = (ident : E →L[ℝ] E) := by
+      ext x
+      exact e.symm_apply_apply x
+    rwa [he] at h
+  have hlevel (x : E) : x ∈ f ⁻¹' {f a} ↔ g x ∈ K := by
+    have he : D (g x) = f x - f a := congrArg Prod.fst (e.apply_symm_apply (G x))
+    change f x = f a ↔ D (g x) = 0
+    rw [he, sub_eq_zero]
+  have hne : (1 : ℕ∞ω) ≠ 0 := by norm_num
+  let φ₀ := hg.contDiffAt.toOpenPartialHomeomorph g hgd hne
+  have ha₀ : a ∈ φ₀.source := hg.contDiffAt.mem_toOpenPartialHomeomorph_source hgd hne
+  have hzero₀ : 0 ∈ φ₀.target := by
+    rw [← hg₀]
+    exact φ₀.map_source ha₀
+  have hback : φ₀.symm 0 = a := by
+    rw [← hg₀]
+    exact φ₀.left_inv ha₀
+  have hdiff : ContDiffAt ℝ 1 φ₀.symm 0 := by
+    rw [← hg₀]
+    exact hg.contDiffAt.to_localInverse hgd hne
+  have hψd : HasFDerivAt φ₀.symm (ContinuousLinearMap.id ℝ E) 0 := by
+    rw [← hg₀]
+    exact (hg.contDiffAt.hasStrictFDerivAt' hgd hne).to_localInverse.hasFDerivAt
+  obtain ⟨V, hV, hVdiff⟩ := hdiff.contDiffOn (le_refl 1) (by norm_num)
+  obtain ⟨O, hOV, hO, h0O⟩ := mem_nhds_iff.mp hV
+  let φ := (φ₀.symm.restrOpen O hO).symm
+  have hφ_target : φ.target = φ₀.target ∩ O := rfl
+  have hzero : 0 ∈ φ.target := ⟨hzero₀, h0O⟩
+  have ha : a ∈ φ.source := by
+    have h := φ.map_target hzero
+    change φ₀.symm 0 ∈ φ.source at h
+    rwa [hback] at h
+  have hφ_diff : ContDiffOn ℝ 1 φ.symm φ.target := by
+    change ContDiffOn ℝ 1 φ₀.symm φ.target
+    rw [hφ_target]
+    exact hVdiff.mono (inter_subset_right.trans hOV)
+  refine ⟨⟨rfl, φ, K, ha, hg.contDiffOn, hφ_diff, ?_, fun x _ => hlevel x, ?_⟩, ?_⟩
+  · exact ⟨P, hP⟩
+  · change (K : Set E) = fderiv ℝ g a ⁻¹' (K : Set E)
+    rw [hgd.fderiv]
     rfl
   · ext v
     constructor
-    · rintro ⟨ε, γ, hε, hγ, hγS, hγ0, hγd⟩
-      have h1 : HasFDerivAt f (fderiv ℝ f a) (γ 0) := by rw [hγ0]; exact hfa
-      have h2 : HasDerivAt (f ∘ γ) (fderiv ℝ f a v) 0 := h1.comp_hasDerivAt 0 hγd
-      have h3 : HasDerivAt (f ∘ γ) 0 0 := by
-        have hev : (f ∘ γ) =ᶠ[nhds 0] fun _ => f a := by
-          filter_upwards [Ioo_mem_nhds (neg_lt_zero.2 hε) hε] with t ht
-          exact hγS t ht
-        exact (hasDerivAt_const (0 : ℝ) (f a)).congr_of_eventuallyEq hev
-      exact LinearMap.mem_ker.2 (h2.unique h3)
+    · rintro ⟨ε, γ, hε, _, hγ, hγ₀, hγd⟩
+      have hfd' : HasFDerivAt f D (γ 0) := hγ₀.symm ▸ hfd
+      have hd := hfd'.comp_hasDerivAt 0 hγd
+      have heq : (fun t => f (γ t)) =ᶠ[𝓝 (0 : ℝ)] fun _ => f a := by
+        filter_upwards [Ioo_mem_nhds (neg_lt_zero.mpr hε) hε] with t ht
+        exact hγ t ht
+      have hz := (hasDerivAt_const (0 : ℝ) (f a)).congr_of_eventuallyEq heq
+      exact hd.deriv.symm.trans hz.deriv
     · intro hv
-      obtain ⟨r, hr, hball⟩ : ∃ r > 0, Metric.ball (φ a) r ⊆ φ.target :=
-        Metric.isOpen_iff.1 φ.open_target _ hφt
-      have hε : 0 < r / (‖v‖ + 1) := by positivity
-      have hmaps : Set.MapsTo (fun t : ℝ => φ a + t • v)
-          (Set.Ioo (-(r / (‖v‖ + 1))) (r / (‖v‖ + 1))) φ.target := by
+      let line (t : ℝ) := t • v
+      have hline : ContDiff ℝ 1 line := contDiff_id.smul contDiff_const
+      have hcont : Continuous line := hline.continuous
+      have hop : IsOpen (line ⁻¹' φ.target) := φ.open_target.preimage hcont
+      have h0 : (0 : ℝ) ∈ line ⁻¹' φ.target := by simpa [line] using hzero
+      obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp (hop.mem_nhds h0)
+      have hmaps : MapsTo line (Ioo (-ε) ε) φ.target := by
         intro t ht
         apply hball
-        rw [Metric.mem_ball, dist_eq_norm, add_sub_cancel_left, norm_smul, Real.norm_eq_abs]
-        have h1 : |t| < r / (‖v‖ + 1) := abs_lt.2 ⟨ht.1, ht.2⟩
-        have h2 : |t| * (‖v‖ + 1) < r := by
-          have := (lt_div_iff₀ (by positivity : (0 : ℝ) < ‖v‖ + 1)).1 h1
-          exact this
-        nlinarith [abs_nonneg t, norm_nonneg v]
-      refine ⟨r / (‖v‖ + 1), fun t => φ.symm (φ a + t • v), hε, ?_, ?_, ?_, ?_⟩
-      · exact hφ2.comp ((contDiff_const.add (contDiff_id.smul contDiff_const)).contDiffOn) hmaps
+        simpa [Metric.mem_ball, Real.dist_eq, abs_lt] using ht
+      refine ⟨ε, φ.symm ∘ line, hε, hφ_diff.comp hline.contDiffOn hmaps, ?_, ?_, ?_⟩
       · intro t ht
-        have h1 : φ (φ.symm (φ a + t • v)) = φ a + t • v := φ.right_inv (hmaps ht)
-        show φ.symm (φ a + t • v) ∈ f ⁻¹' {f a}
-        rw [hS, h1, hφa, zero_add]
-        exact Submodule.smul_mem _ t hv
-      · show φ.symm (φ a + (0 : ℝ) • v) = a
-        rw [zero_smul, add_zero]
-        exact φ.left_inv haφ
-      · have hg : HasDerivAt (fun t : ℝ => φ a + t • v) v 0 := by
-          simpa using ((hasDerivAt_id' (0 : ℝ)).smul_const v).const_add (φ a)
-        have hl : HasFDerivAt φ.symm (ContinuousLinearMap.id ℝ E)
-            ((fun t : ℝ => φ a + t • v) 0) := by simpa using hφ3
-        exact hl.comp_hasDerivAt (0 : ℝ) hg
+        have ht' := hmaps ht
+        apply (hlevel (φ.symm (line t))).mpr
+        have he : g (φ.symm (line t)) = line t := φ.right_inv ht'
+        rw [he]
+        exact K.smul_mem t hv
+      · change φ₀.symm (line 0) = a
+        simpa [line] using hback
+      · have hl : HasDerivAt line v 0 := by
+          simpa [line] using (hasDerivAt_id (0 : ℝ)).smul_const v
+        have hp : HasFDerivAt φ.symm (ContinuousLinearMap.id ℝ E) (line 0) := by
+          change HasFDerivAt φ₀.symm (ContinuousLinearMap.id ℝ E) (line 0)
+          simpa [line] using hψd
+        simpa using hp.comp_hasDerivAt 0 hl

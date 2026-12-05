@@ -1,61 +1,40 @@
 import OMAStatements.S_mo_402560
-import Mathlib
 
-/-!
-Proof of mo-402560. Take `J = (X - 1)`, a proper ideal. The condition for `P = X - 1` says
-`f' = f`, so `t ↦ f(t) e^(-t)` has zero derivative and `f(t) = f(0) e^t`; periodicity gives
-`f(0) e = f(0)`, hence `f(0) = 0` and `f = 0`.
--/
-
-open OMA.S_mo_402560 Polynomial
+open Polynomial
 
 theorem OMA.solution : type_of% @OMA.S_mo_402560.main := by
-  refine ⟨Ideal.span {X - C 1}, ?_, ?_⟩
+  let p : ℂ[X] := X - 1
+  have hp : p.natDegree = 1 := by
+    simpa [p] using (Polynomial.natDegree_X_sub_C (1 : ℂ))
+  refine ⟨Ideal.span {p}, ?_, ?_⟩
   · intro h
-    rw [Ideal.span_singleton_eq_top] at h
-    exact Polynomial.not_isUnit_X_sub_C 1 h
-  · intro f hf hper hJ
-    have hP := hJ (X - C 1) (Ideal.subset_span rfl)
-    have hdiff : Differentiable ℝ f := (hf 1).differentiable (by norm_num)
-    have hder : ∀ t, deriv f t = f t := by
-      intro t
-      have := hP t
-      rw [natDegree_X_sub_C, Finset.sum_range_succ, Finset.sum_range_one] at this
-      simp only [coeff_sub, coeff_X_zero, coeff_C_zero, coeff_X_one, coeff_C_succ,
-        iteratedDeriv_zero, iteratedDeriv_one, zero_sub, sub_zero, one_mul, neg_mul] at this
-      linear_combination this
-    let g : ℝ → ℂ := fun t => f t * Complex.exp (-(t : ℂ))
-    have hg : ∀ t, HasDerivAt g 0 t := by
-      intro t
-      have he : HasDerivAt (fun s : ℝ => Complex.exp (-(s : ℂ))) (-Complex.exp (-(t : ℂ))) t := by
-        have h1 : HasDerivAt (fun s : ℝ => -(s : ℂ)) (-1) t := (hasDerivAt_id t).ofReal_comp.neg
-        have := h1.cexp
-        convert this using 1
-        ring
-      have := (hdiff t).hasDerivAt.mul he
-      exact this.congr_deriv (by rw [hder t]; ring)
-    have hgd : Differentiable ℝ g := fun t => (hg t).differentiableAt
-    have hconst : ∀ t, g t = g 0 := fun t =>
-      is_const_of_deriv_eq_zero hgd (fun s => (hg s).deriv) t 0
+    have hu := (Ideal.span_singleton_eq_top.mp h).map (evalRingHom 1)
+    simpa [p] using hu
+  · intro f hf hper hann
+    have hdiff : Differentiable ℝ f := (hf 1).differentiable (by simp)
+    have hode (t : ℝ) : deriv f t = f t := by
+      have hm := hann p (Ideal.subset_span (Set.mem_singleton p)) t
+      rw [hp, Finset.sum_range_succ, Finset.sum_range_one] at hm
+      simp [p, coeff_sub, coeff_X, coeff_one, iteratedDeriv_succ] at hm
+      linear_combination hm
+    let g : ℝ → ℂ := (Real.exp ∘ Neg.neg) • f
+    have hg (t : ℝ) : HasDerivAt g 0 t := by
+      have hd := ((Real.hasDerivAt_exp (-t)).comp t (hasDerivAt_neg t)).smul (hdiff t).hasDerivAt
+      simpa only [g, Function.comp_apply, mul_neg_one, neg_smul, hode, add_neg_cancel] using hd
+    have hconst (t : ℝ) : g t = f 0 := by
+      have heq := is_const_of_deriv_eq_zero (fun t => (hg t).differentiableAt)
+        (fun t => (hg t).deriv) t 0
+      simpa [g] using heq
+    have hone : Real.exp (-1) • f 0 = f 0 := by
+      have hp0 := hper 0
+      simp only [zero_add] at hp0
+      simpa [g, hp0] using hconst 1
+    have hne : Real.exp (-1) - 1 ≠ 0 := by
+      have : Real.exp (-1) < 1 := (Real.exp_lt_one_iff.mpr (by norm_num))
+      exact sub_ne_zero.mpr this.ne
     have hf0 : f 0 = 0 := by
-      have h1 := hconst 1
-      have hp := hper 0
-      simp only [zero_add] at hp
-      simp only [g, Complex.ofReal_one, Complex.ofReal_zero, neg_zero, Complex.exp_zero,
-        mul_one, hp] at h1
-      have hne : Complex.exp (-1) ≠ 1 := by
-        intro h
-        have h2 : (Real.exp (-1) : ℂ) = 1 := by rw [Complex.ofReal_exp]; push_cast; exact h
-        have h3 : Real.exp (-1) = 1 := by exact_mod_cast h2
-        have h4 : Real.exp (-1) < 1 := Real.exp_lt_one_iff.2 (by norm_num)
-        linarith
-      have : f 0 * (Complex.exp (-1) - 1) = 0 := by linear_combination h1
-      rcases mul_eq_zero.1 this with h | h
-      · exact h
-      · exact absurd (sub_eq_zero.1 h) hne
+      have hr : (Real.exp (-1) - 1) • f 0 = 0 := by rw [sub_smul, hone, one_smul, sub_self]
+      exact (smul_eq_zero.mp hr).resolve_left hne
     funext t
-    have h1 := hconst t
-    simp only [g, Complex.ofReal_zero, neg_zero, Complex.exp_zero, mul_one, hf0] at h1
-    rcases mul_eq_zero.1 h1 with h | h
-    · exact h
-    · exact absurd h (Complex.exp_ne_zero _)
+    have ht : Real.exp (-t) • f t = 0 := (hconst t).trans hf0
+    exact (smul_eq_zero.mp ht).resolve_left (Real.exp_pos _).ne'

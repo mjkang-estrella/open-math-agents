@@ -1,64 +1,36 @@
 import OMAStatements.S_arxiv_2505_16529
-import Mathlib
 
-open OMA.S_arxiv_2505_16529 in
-def OMA.SS : Finset Mat :=
-  {!![1,0;0,1], !![2,0;0,2], !![4,0;0,4], !![3,0;0,3],
-   !![0,1;2,0], !![0,2;4,0], !![0,4;3,0], !![0,3;1,0],
-   !![4,0;0,1], !![3,0;0,2], !![1,0;0,4], !![2,0;0,3],
-   !![0,1;3,0], !![0,2;1,0], !![0,4;2,0], !![0,3;4,0]}
+namespace OMA.X_arxiv_2505_16529
+open OMA.S_arxiv_2505_16529
+def words : Finset Mat := Finset.univ.image
+  (fun i : Fin 8 × Fin 2 => a ^ i.1.val * b ^ i.2.val)
+end OMA.X_arxiv_2505_16529
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-theorem OMA.SS_mul : ∀ x ∈ OMA.SS, ∀ y ∈ OMA.SS, x * y ∈ OMA.SS := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-open OMA.S_arxiv_2505_16529 in
-theorem OMA.SS_words : ∀ x ∈ OMA.SS, ∃ i ∈ Finset.range 8, ∃ j ∈ Finset.range 2, a ^ i * b ^ j = x := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-theorem OMA.SS_count : 4 * (OMA.SS.filter (fun m => Matrix.trace m = 0)).card = 3 * OMA.SS.card := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-theorem OMA.SS_one : (1 : OMA.S_arxiv_2505_16529.Mat) ∈ OMA.SS := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-theorem OMA.SS_ab : OMA.S_arxiv_2505_16529.a ∈ OMA.SS ∧ OMA.S_arxiv_2505_16529.b ∈ OMA.SS := by
-  decide +kernel
-
-open OMA.S_arxiv_2505_16529 in
-theorem OMA.G_eq : (G : Set Mat) = ↑OMA.SS := by
-  apply Set.Subset.antisymm
-  · let T : Submonoid Mat :=
-      { carrier := ↑OMA.SS
-        mul_mem' := fun hx hy => OMA.SS_mul _ hx _ hy
-        one_mem' := OMA.SS_one }
-    have h : G ≤ T := by
-      unfold G
-      rw [Submonoid.closure_le]
-      intro x hx
-      rcases hx with rfl | rfl
-      · exact OMA.SS_ab.1
-      · exact OMA.SS_ab.2
-    exact h
-  · intro x hx
-    obtain ⟨i, -, j, -, rfl⟩ := OMA.SS_words x hx
-    exact G.mul_mem (G.pow_mem (Submonoid.subset_closure (by simp)) i)
-      (G.pow_mem (Submonoid.subset_closure (by simp)) j)
-
+open OMA.S_arxiv_2505_16529 OMA.X_arxiv_2505_16529 in
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 3000000 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2505_16529.main := by
-  rw [OMA.G_eq]
-  have e : {m ∈ (↑OMA.SS : Set OMA.S_arxiv_2505_16529.Mat) | Matrix.trace m = 0}
-      = ↑(OMA.SS.filter (fun m => Matrix.trace m = 0)) := by
-    ext m
-    simp
-  rw [e, Set.ncard_coe_finset, Set.ncard_coe_finset]
-  exact OMA.SS_count
+  let N : Submonoid Mat := {
+    carrier := (words : Set Mat)
+    one_mem' := by decide +kernel
+    mul_mem' := by
+      have hc : ∀ x ∈ words, ∀ y ∈ words, x*y ∈ words := by decide +kernel
+      exact fun x y hx hy => hc x hx y hy }
+  have ha : a ∈ G := Submonoid.subset_closure (by simp)
+  have hb : b ∈ G := Submonoid.subset_closure (by simp)
+  have eqn : G = N := by
+    apply le_antisymm
+    · apply Submonoid.closure_le.mpr
+      intro x hx
+      rcases hx with hx|hx
+      · subst x; exact (by decide +kernel : a ∈ words)
+      · have hh : x = b := hx; subst x; exact (by decide +kernel : b ∈ words)
+    · intro x hx
+      obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp (show x ∈ words from hx)
+      exact G.mul_mem (G.pow_mem ha _) (G.pow_mem hb _)
+  rw [eqn]
+  change 4 * {m ∈ (words : Set Mat) | Matrix.trace m = 0}.ncard = 3 * (words : Set Mat).ncard
+  have he : {m ∈ (words : Set Mat) | Matrix.trace m = 0} =
+      ((words.filter fun m => Matrix.trace m = 0) : Set Mat) := by ext; simp
+  rw [he,Set.ncard_coe_finset,Set.ncard_coe_finset]
+  decide +kernel

@@ -1,76 +1,64 @@
 import OMAStatements.S_mo_348763
 
-namespace Mo348763Proof
+open CategoryTheory Opposite OMA.S_mo_348763
 
-open OMA.S_mo_348763 CategoryTheory Opposite
+namespace OMA.X_mo_348763
 
-local instance : SmallCategory Bool := Preorder.smallCategory Bool
+private def gate (p : (Bool × Bool)ᵒᵖ) : Bool := p.unop.1 && p.unop.2
 
-private def ZObj : Bool × Bool → Type
-  | (true, true) => Bool
-  | _ => PUnit
+private theorem gate_mono {p q : (Bool × Bool)ᵒᵖ} (f : p ⟶ q) : gate q ≤ gate p := by
+  change (q.unop.1 && q.unop.2) ≤ (p.unop.1 && p.unop.2)
+  have h : q.unop.1 ≤ p.unop.1 ∧ q.unop.2 ≤ p.unop.2 := ⟨leOfHom f.unop.1,leOfHom f.unop.2⟩
+  rcases p with ⟨⟨a,b⟩⟩
+  rcases q with ⟨⟨c,d⟩⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all
 
-private def ZMap {p q : (Bool × Bool)ᵒᵖ} (f : p ⟶ q) : ZObj p.unop → ZObj q.unop := by
-  rcases p with ⟨⟨a₁, b₁⟩⟩
-  rcases q with ⟨⟨a₂, b₂⟩⟩
-  cases a₂ <;> cases b₂
-  · exact fun _ => PUnit.unit
-  · exact fun _ => PUnit.unit
-  · exact fun _ => PUnit.unit
-  · cases a₁ <;> cases b₁
-    · exact absurd f.unop.1.le (by decide)
-    · exact absurd f.unop.1.le (by decide)
-    · exact absurd f.unop.2.le (by decide)
-    · exact id
-
-private def Z : (Bool × Bool)ᵒᵖ ⥤ Type where
-  obj p := ZObj p.unop
-  map f := TypeCat.ofHom (ZMap f)
+private def P : (Bool × Bool)ᵒᵖ ⥤ Type where
+  obj p := {b : Bool // b ≤ gate p}
+  map {p q} _ := TypeCat.ofHom (fun b => ⟨b.val && gate q, by
+    cases b.val <;> simp⟩)
   map_id p := by
-    rcases p with ⟨⟨a, b⟩⟩
-    cases a <;> cases b <;> rfl
+    apply ConcreteCategory.hom_ext (CC := fun X : Type => X)
+    intro b
+    apply Subtype.ext
+    change (b.val && gate p) = b.val
+    have hb := b.property
+    cases hbv : b.val <;> cases hp : gate p <;> simp_all
+    exact (by decide : ¬ (true : Bool) ≤ false) hb
   map_comp {p q r} f g := by
-    rcases p with ⟨⟨a₁, b₁⟩⟩
-    rcases q with ⟨⟨a₂, b₂⟩⟩
-    rcases r with ⟨⟨a₃, b₃⟩⟩
-    cases a₃ <;> cases b₃
-    · rfl
-    · rfl
-    · rfl
-    · cases a₂ <;> cases b₂
-      · exact absurd g.unop.1.le (by decide)
-      · exact absurd g.unop.1.le (by decide)
-      · exact absurd g.unop.2.le (by decide)
-      · cases a₁ <;> cases b₁
-        · exact absurd f.unop.1.le (by decide)
-        · exact absurd f.unop.1.le (by decide)
-        · exact absurd f.unop.2.le (by decide)
-        · rfl
+    apply ConcreteCategory.hom_ext (CC := fun X : Type => X)
+    intro b
+    apply Subtype.ext
+    change (b.val && gate r) = ((b.val && gate q) && gate r)
+    have h := gate_mono g
+    cases hbv : b.val <;> cases hq : gate q <;> cases hr : gate r <;> simp_all
+    exact (by decide : ¬ (true : Bool) ≤ false) h
 
-private lemma not_embeds (X : Boolᵒᵖ ⥤ Type) (Y : Boolᵒᵖ ⥤ Type) : ¬ EmbedsExternal Z X Y := by
-  rintro ⟨e, hinj, hnat⟩
-  let f₀ : (false : Bool) ⟶ true := homOfLE (by decide)
-  have h1t := hnat f₀ (𝟙 true) (true : Z.obj (op (true, true)))
-  have h1f := hnat f₀ (𝟙 true) (false : Z.obj (op (true, true)))
-  have h2t := hnat (𝟙 true) f₀ (true : Z.obj (op (true, true)))
-  have h2f := hnat (𝟙 true) f₀ (false : Z.obj (op (true, true)))
-  have heq2 : (e true true true).2 = (e true true false).2 := by
-    have hZ : Z.map (Quiver.Hom.op (show (false, true) ⟶ (true, true) from (f₀, 𝟙 true))) true =
-        Z.map (Quiver.Hom.op (show (false, true) ⟶ (true, true) from (f₀, 𝟙 true))) false := rfl
-    have hpair := h1t.symm.trans ((congrArg (e false true) hZ).trans h1f)
-    have hY := congrArg Prod.snd hpair
-    simpa using hY
-  have heq1 : (e true true true).1 = (e true true false).1 := by
-    have hZ : Z.map (Quiver.Hom.op (show (true, false) ⟶ (true, true) from (𝟙 true, f₀))) true =
-        Z.map (Quiver.Hom.op (show (true, false) ⟶ (true, true) from (𝟙 true, f₀))) false := rfl
-    have hpair := h2t.symm.trans ((congrArg (e true false) hZ).trans h2f)
-    have hX := congrArg Prod.fst hpair
-    simpa using hX
-  have heq : e true true true = e true true false := Prod.ext heq1 heq2
-  exact Bool.noConfusion (hinj true true heq)
+end OMA.X_mo_348763
 
-end Mo348763Proof
+open OMA.X_mo_348763
 
-open OMA.S_mo_348763 Mo348763Proof in
-theorem OMA.solution : type_of% @OMA.S_mo_348763.main :=
-  ⟨Bool, Bool, Preorder.smallCategory Bool, Preorder.smallCategory Bool, Z, not_embeds⟩
+theorem OMA.solution : type_of% @OMA.S_mo_348763.main := by
+  refine ⟨Bool,Bool,inferInstance,inferInstance,P,?_⟩
+  intro X Y h
+  obtain ⟨e,he,hn⟩ := h
+  let u : P.obj (op (true,true)) := ⟨true,by decide⟩
+  let v : P.obj (op (true,true)) := ⟨false,by decide⟩
+  let f : false ⟶ true := homOfLE (by decide)
+  have h1 :
+      P.map ((show (false,true) ⟶ (true,true) from (f,𝟙 true)).op) u =
+      P.map ((show (false,true) ⟶ (true,true) from (f,𝟙 true)).op) v := by apply Subtype.ext; rfl
+  have h2 :
+      P.map ((show (true,false) ⟶ (true,true) from (𝟙 true,f)).op) u =
+      P.map ((show (true,false) ⟶ (true,true) from (𝟙 true,f)).op) v := by apply Subtype.ext; rfl
+  have hf := congrArg Prod.snd ((hn f (𝟙 true) u).symm.trans
+    ((congrArg (e false true) h1).trans (hn f (𝟙 true) v)))
+  have hg := congrArg Prod.fst ((hn (𝟙 true) f u).symm.trans
+    ((congrArg (e true false) h2).trans (hn (𝟙 true) f v)))
+  have hfy : (e true true u).2 = (e true true v).2 := by
+    simpa only [op_id,Y.map_id_apply] using hf
+  have hfx : (e true true u).1 = (e true true v).1 := by
+    simpa only [op_id,X.map_id_apply] using hg
+  have heq := he true true (Prod.ext hfx hfy)
+  have hc : (true : Bool) = false := congrArg Subtype.val heq
+  contradiction

@@ -1,42 +1,33 @@
 import OMAStatements.S_mo_387075
-import Mathlib
 
-/-!
-Symmetry of C = QPQ follows from the symmetry of Q, P, Q. If P maps the range of Q into itself then
-Q (P (Q x)) = P (Q x) and C is idempotent. Conversely, if C is idempotent and Q u = u, put a = P u:
-one shows inner (Q a) a = inner a a, hence the norm of a - Q a vanishes and Q a = a.
--/
+open scoped InnerProductSpace
 
 theorem OMA.solution : type_of% @OMA.S_mo_387075.main := by
-  intro 𝕜 _ K _ _ P Q hPP hPs hQQ hQs C
-  have hsym : ∀ x y, inner 𝕜 (C x) y = inner 𝕜 x (C y) := by
-    intro x y
-    show inner 𝕜 (Q (P (Q x))) y = inner 𝕜 x (Q (P (Q y)))
+  intro 𝕜 _ K _ _ P Q hP hPs hQ hQs
+  let C := fun x : K => Q (P (Q x))
+  have hCs (x y : K) : ⟪C x, y⟫_𝕜 = ⟪x, C y⟫_𝕜 := by
+    dsimp [C]
     rw [hQs, hPs, hQs]
-  refine ⟨hsym, ⟨fun hC u hu => ?_, fun h x => ?_⟩⟩
-  · have hC' : Q (P (Q (P u))) = Q (P u) := by
-      have := hC u
-      change Q (P (Q (Q (P (Q u))))) = Q (P (Q u)) at this
-      rw [hu, hQQ] at this
-      exact this
-    have key : inner 𝕜 (Q (P u)) (P u) = inner 𝕜 (P u) (P u) := by
-      calc inner 𝕜 (Q (P u)) (P u) = inner 𝕜 (P (Q (P u))) u := (hPs _ _).symm
-        _ = inner 𝕜 (P (Q (P u))) (Q u) := by rw [hu]
-        _ = inner 𝕜 (Q (P (Q (P u)))) u := (hQs _ _).symm
-        _ = inner 𝕜 (Q (P u)) u := by rw [hC']
-        _ = inner 𝕜 (P u) (Q u) := hQs _ _
-        _ = inner 𝕜 (P u) u := by rw [hu]
-        _ = inner 𝕜 (P (P u)) u := by rw [hPP]
-        _ = inner 𝕜 (P u) (P u) := hPs _ _
-    have hQa : inner 𝕜 (Q (P u)) (Q (P u)) = inner 𝕜 (Q (P u)) (P u) := by
-      rw [hQs, hQQ]
-      exact (hQs _ _).symm
-    have hsa : inner 𝕜 (P u) (Q (P u)) = inner 𝕜 (Q (P u)) (P u) := (hQs _ _).symm
-    have h0 : inner 𝕜 (P u - Q (P u)) (P u - Q (P u)) = (0 : 𝕜) := by
-      rw [inner_sub_left, inner_sub_right, inner_sub_right, hQa, hsa, key]
-      ring
-    exact (sub_eq_zero.mp (inner_self_eq_zero.mp h0)).symm
-  · have h1 : Q (P (Q x)) = P (Q x) := h _ (hQQ x)
-    show Q (P (Q (Q (P (Q x))))) = Q (P (Q x))
-    rw [hQQ (P (Q x)), h1, hPP]
-    exact h1
+  refine ⟨hCs, ⟨?_, ?_⟩⟩
+  · intro hC x hx
+    have hxC : C (C x) = C x := hC x
+    have hp : Q (P x) = C x := by simp [C, hx]
+    have hqc : Q (C x) = C x := hQ _
+    have h₁ : ⟪P x, P x⟫_𝕜 = ⟪C x, x⟫_𝕜 := calc
+      _ = ⟪P (P x), x⟫_𝕜 := (hPs (P x) x).symm
+      _ = ⟪P x, Q x⟫_𝕜 := by rw [hP, hx]
+      _ = _ := by rw [← hQs, hp]
+    have h₂ : ⟪C x, C x⟫_𝕜 = ⟪C x, x⟫_𝕜 := by rw [← hCs (C x) x, hxC]
+    have h₃ : ⟪C x, P x⟫_𝕜 = ⟪C x, C x⟫_𝕜 := calc
+      _ = ⟪Q (C x), P x⟫_𝕜 := by rw [hqc]
+      _ = _ := by rw [hQs, hp]
+    have h₄ : ⟪P x, C x⟫_𝕜 = ⟪C x, C x⟫_𝕜 := calc
+      _ = ⟪P x, Q (C x)⟫_𝕜 := by rw [hqc]
+      _ = _ := by rw [← hQs, hp]
+    have hz : ⟪P x - C x, P x - C x⟫_𝕜 = 0 := by
+      simp only [inner_sub_left, inner_sub_right, h₃, h₄, h₁, h₂, sub_self, sub_zero]
+    exact hp.trans (sub_eq_zero.mp ((inner_self_eq_zero (𝕜 := 𝕜)).mp hz)).symm
+  · intro h x
+    have hx := h (Q x) (hQ x)
+    change Q (P (Q (Q (P (Q x))))) = Q (P (Q x))
+    simp only [hQ, hx, hP]

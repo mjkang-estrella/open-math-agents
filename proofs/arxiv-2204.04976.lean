@@ -1,78 +1,60 @@
 import OMAStatements.S_arxiv_2204_04976
 
+open Nat
+
 theorem OMA.solution : type_of% @OMA.S_arxiv_2204_04976.main := by
-  intro c m₁ m₂ a₁ a₂ hc h₁ h₂ g₁ g₂ hm hδ
-  have odd2 : ∀ m a : ℕ, Nat.Coprime m a → m = a + 2 → Odd m := by
-    intro m a g h
-    by_contra hne
-    have h1 : 2 ∣ m := by rcases Nat.even_or_odd m with he | ho; exact even_iff_two_dvd.1 he; exact absurd ho hne
-    have h2 : 2 ∣ a := by omega
-    have := Nat.dvd_gcd h1 h2
-    rw [g] at this
+  intro c m₁ m₂ a₁ a₂ hc h₁ h₂ hcp₁ hcp₂ hle he
+  have hN : c*m₁*m₂ = m₁*a₂ + m₂*a₁ + 2 := by
+    exact_mod_cast (show (c:ℤ)*m₁*m₂ = (m₁:ℤ)*a₂ + (m₂:ℤ)*a₁ + 2 by linarith)
+  have odd_if_even (m a : ℕ) (hp : Nat.Coprime m a) (hm : m%2 = 0) : a%2 = 1 := by
+    by_contra h
+    have ha : a%2 = 0 := by omega
+    have hd := Nat.dvd_gcd (Nat.dvd_iff_mod_eq_zero.mpr hm) (Nat.dvd_iff_mod_eq_zero.mpr ha)
+    rw [hp.gcd_eq_one] at hd
     omega
-  rcases h₁ with ⟨rfl, rfl⟩ | ⟨hm1, ha1, ha1'⟩ <;> rcases h₂ with ⟨rfl, rfl⟩ | ⟨hm2, ha2, ha2'⟩
-  · have : c = 4 := by simp at hδ; omega
-    exact ⟨⟨1, by omega⟩, fun _ _ => this, fun _ h => by omega, fun h => by omega⟩
-  · have hc2 : c = 2 := by
-      by_contra hne
-      simp at hδ
-      have hc1 : c ≠ 1 := by rintro rfl; simp at hδ; omega
-      have : (3 : ℤ) ≤ c := by omega
-      have h3 : (3 : ℤ) * m₂ ≤ c * m₂ := mul_le_mul_of_nonneg_right this (by positivity)
-      have : (2 : ℤ) ≤ m₂ := by omega
-      have : (a₂ : ℤ) + 1 ≤ m₂ := by omega
-      linarith
-    subst hc2
-    have hm2a : m₂ = a₂ + 2 := by simp at hδ; omega
-    obtain ⟨k, hk⟩ := odd2 _ _ g₂ hm2a
-    refine ⟨⟨k + 1, by omega⟩, fun _ h => by omega, fun _ _ => ⟨rfl, k, by omega, by omega, by omega⟩, fun h => by omega⟩
-  · omega
-  · have hc1 : c = 1 := by
-      by_contra hne
-      have : (2 : ℤ) ≤ c := by omega
-      have e1 : (2 : ℤ) ≤ m₁ := by omega
-      have e2 : (m₁ : ℤ) ≤ m₂ := by exact_mod_cast hm
-      have e3 : (a₁ : ℤ) + 1 ≤ m₁ := by omega
-      have e4 : (a₂ : ℤ) + 1 ≤ m₂ := by omega
-      have k0 : (2 : ℤ) * (m₁ * m₂) ≤ c * m₁ * m₂ := by
-        have := mul_le_mul_of_nonneg_right this (by positivity : (0:ℤ) ≤ m₁ * m₂)
-        linarith
-      have k1 : (m₁ : ℤ) * (a₂ + 1) ≤ m₁ * m₂ := mul_le_mul_of_nonneg_left e4 (by positivity)
-      have k2 : (m₂ : ℤ) * (a₁ + 1) ≤ m₂ * m₁ := mul_le_mul_of_nonneg_left e3 (by positivity)
-      nlinarith
-    subst hc1
-    have hpar : Even (m₁ + m₂) := by
-      rcases Nat.even_or_odd m₁ with he1 | ho1 <;> rcases Nat.even_or_odd m₂ with he2 | ho2
-      · exact he1.add he2
-      · exfalso
-        have d1 : 2 ∣ m₁ := even_iff_two_dvd.1 he1
-        have d2 : ¬ 2 ∣ m₂ := fun h => (Nat.not_even_iff_odd.2 ho2) (even_iff_two_dvd.2 h)
-        have : (2 : ℤ) ∣ (m₂ : ℤ) * a₁ := by
-          have : (2:ℤ) ∣ (m₁:ℤ) * m₂ - m₁ * a₂ - 2 := ⟨(m₁ / 2 : ℕ) * (m₂ - a₂) - 1, by
-            obtain ⟨t, ht⟩ := d1; subst ht; push_cast; simp at *; ring⟩
-          have e : (m₂:ℤ) * a₁ = (m₁:ℤ) * m₂ - m₁ * a₂ - 2 := by push_cast at hδ; linarith
-          rw [e]; exact this
-        have : 2 ∣ a₁ := by
-          have h' : 2 ∣ m₂ * a₁ := by exact_mod_cast this
-          rcases (Nat.Prime.dvd_mul Nat.prime_two).1 h' with h | h
-          · exact absurd h d2
-          · exact h
-        have := Nat.dvd_gcd d1 this
-        rw [g₁] at this; omega
-      · exfalso
-        have d2 : 2 ∣ m₂ := even_iff_two_dvd.1 he2
-        have d1 : ¬ 2 ∣ m₁ := fun h => (Nat.not_even_iff_odd.2 ho1) (even_iff_two_dvd.2 h)
-        have : (2 : ℤ) ∣ (m₁ : ℤ) * a₂ := by
-          have : (2:ℤ) ∣ (m₁:ℤ) * m₂ - m₂ * a₁ - 2 := ⟨(m₂ / 2 : ℕ) * (m₁ - a₁) - 1, by
-            obtain ⟨t, ht⟩ := d2; subst ht; push_cast; simp at *; ring⟩
-          have e : (m₁:ℤ) * a₂ = (m₁:ℤ) * m₂ - m₂ * a₁ - 2 := by push_cast at hδ; linarith
-          rw [e]; exact this
-        have : 2 ∣ a₂ := by
-          have h' : 2 ∣ m₁ * a₂ := by exact_mod_cast this
-          rcases (Nat.Prime.dvd_mul Nat.prime_two).1 h' with h | h
-          · exact absurd h d1
-          · exact h
-        have := Nat.dvd_gcd d2 this
-        rw [g₂] at this; omega
-      · exact ho1.add_odd ho2
-    exact ⟨hpar, fun h => by omega, fun h => by omega, fun _ => rfl⟩
+  have hpar : (m₁ + m₂)%2 = 0 := by
+    have h (x : ℕ) : x%2 ≡ x [MOD 2] := Nat.mod_modEq _ _
+    have hl := ((h c).mul (h m₁)).mul (h m₂)
+    have hr := (((h m₁).mul (h a₂)).add ((h m₂).mul (h a₁))).add (Nat.ModEq.refl 2)
+    rw [hN] at hl
+    have hm := hl.trans hr.symm
+    by_cases hme : m₁%2 = 0
+    · by_cases hme' : m₂%2 = 0
+      · omega
+      · have hmo : m₂%2 = 1 := by omega
+        have ha := odd_if_even m₁ a₁ hcp₁ hme
+        simp [Nat.ModEq, hme,hmo,ha] at hm
+    · have hmo : m₁%2 = 1 := by omega
+      by_cases hme' : m₂%2 = 0
+      · have ha := odd_if_even m₂ a₂ hcp₂ hme'
+        simp [Nat.ModEq, hme',hmo,ha] at hm
+      · omega
+  refine ⟨Nat.even_iff.mpr hpar,?_ ,?_,?_⟩
+  · intro hm hn
+    have ha : a₁=1 := by omega
+    have ha' : a₂=1 := by omega
+    simpa [hm,hn,ha,ha'] using hN
+  · intro hm hn
+    have ha : a₁=1 := by omega
+    rw [hm,ha, mul_one, one_mul, mul_one] at hN
+    have hb : 1 ≤ a₂ ∧ a₂ < m₂ := by omega
+    have hc₂ : c = 2 := by
+      by_contra h
+      rcases lt_or_gt_of_ne h with h | h
+      · have h' : c = 1 := by omega
+        rw [h',one_mul] at hN
+        omega
+      · have h' : 3*m₂ ≤ c*m₂ := Nat.mul_le_mul_right m₂ (by omega)
+        omega
+    rw [hc₂] at hN
+    refine ⟨hc₂,(m₂-1)/2,?_⟩
+    omega
+  · intro hm
+    have ha₁ : a₁+1 ≤ m₁ := by omega
+    have ha₂ : a₂+1 ≤ m₂ := by omega
+    by_contra h
+    have h' : 2*m₁*m₂ ≤ c*m₁*m₂ :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega))
+    have h'₁ := Nat.mul_le_mul_left m₂ ha₁
+    have h'₂ := Nat.mul_le_mul_left m₁ ha₂
+    nlinarith

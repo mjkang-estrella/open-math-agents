@@ -1,69 +1,47 @@
 import OMAStatements.S_mo_328171
-import Mathlib
 
-open OMA.S_mo_328171
-
-namespace OMA.P_mo_328171
-
-variable {G : Type*} [Group G]
-
-lemma absCenter_comm {z : G} (hz : z ∈ absCenter G) (y : G) : y * z = z * y := by
-  have := hz (MulAut.conj y)
-  rw [MulAut.conj_apply] at this
-  calc y * z = y * z * y⁻¹ * y := by group
-    _ = z * y := by rw [this]
-
-lemma conj_absCentral {φ β : MulAut G} (hβ : β ∈ absCentralAut G) :
-    φ * β * φ⁻¹ ∈ absCentralAut G := by
-  intro g
-  have h := hβ (φ⁻¹ g)
-  have hfix := h φ
-  intro γ
-  have key : g⁻¹ * (φ * β * φ⁻¹) g = φ ((φ⁻¹ g)⁻¹ * β (φ⁻¹ g)) := by
-    simp [MulAut.mul_apply, map_mul, map_inv]
-  rw [key, hfix]
-  exact h γ
-
-lemma conj_centVar {φ α : MulAut G} (hα : α ∈ centVar G) : φ * α * φ⁻¹ ∈ centVar G := by
-  intro β hβ
-  have h1 : φ⁻¹ * β * φ ∈ absCentralAut G := by
-    have := conj_absCentral (φ := φ⁻¹) hβ
-    simpa using this
-  have h2 := hα _ h1
-  calc φ * α * φ⁻¹ * β = φ * (α * (φ⁻¹ * β * φ)) * φ⁻¹ := by group
-    _ = φ * ((φ⁻¹ * β * φ) * α) * φ⁻¹ := by rw [h2]
-    _ = β * (φ * α * φ⁻¹) := by group
-
-lemma inner_centVar (y : G) : MulAut.conj y ∈ centVar G := by
-  intro β hβ
-  ext g
-  simp only [MulAut.mul_apply, MulAut.conj_apply, map_mul, map_inv]
-  have hz := hβ y
-  set z := y⁻¹ * β y with hzdef
-  have hy : β y = y * z := by rw [hzdef]; group
-  rw [hy]
-  have hc := absCenter_comm hz (β g)
-  calc y * β g * y⁻¹ = y * β g * y⁻¹ := rfl
-    _ = y * (z * β g * z⁻¹) * y⁻¹ := by rw [← hc]; group
-    _ = y * z * β g * (y * z)⁻¹ := by group
-
-end OMA.P_mo_328171
-
-open OMA.P_mo_328171 in
+open OMA.S_mo_328171 in
 theorem OMA.solution : type_of% @OMA.S_mo_328171.main := by
   intro G _
+  have stable (e β : MulAut G) (h : β ∈ absCentralAut G) : e*β*e⁻¹ ∈ absCentralAut G := by
+    intro g
+    let x := e.symm g
+    have he : e x = g := e.apply_symm_apply g
+    have ep : g⁻¹ * (e*β*e⁻¹) g = x⁻¹*β x := by
+      change g⁻¹ * e (β x) = _
+      rw [← he,← map_inv,← map_mul]
+      exact h x e
+    rw [ep]; exact h x
   constructor
-  · rw [Subgroup.characteristic_iff_le_comap]
-    intro φ
-    rw [E, Subgroup.closure_le]
-    rintro z ⟨g, α, hα, rfl⟩
-    show φ.toMonoidHom (g⁻¹ * α g) ∈ E G
+  · apply Subgroup.characteristic_iff_le_comap.mpr
+    intro e
+    apply (Subgroup.closure_le _).mpr
+    rintro z ⟨g,α,hα,rfl⟩
     apply Subgroup.subset_closure
-    refine ⟨φ g, φ * α * φ⁻¹, conj_centVar hα, ?_⟩
-    simp [MulAut.mul_apply, map_mul, map_inv]
-  · rw [commutator_def, Subgroup.commutator_le]
-    intro a _ b _
+    refine ⟨e g,e*α*e⁻¹,?_,?_⟩
+    · intro β hβ
+      have hh := hα (e⁻¹*β*e) (by simpa using stable e⁻¹ β hβ)
+      calc
+        e*α*e⁻¹*β = e*(α*(e⁻¹*β*e))*e⁻¹ := by group
+        _ = _ := by rw [hh]; group
+    · change e (g⁻¹ * α g) = (e g)⁻¹ * e (α (e.symm (e g)))
+      simp
+  · apply Subgroup.commutator_le.mpr
+    intro u _ v _
     apply Subgroup.subset_closure
-    refine ⟨a⁻¹, MulAut.conj b, inner_centVar b, ?_⟩
-    simp only [MulAut.conj_apply, commutatorElement_def, inv_inv]
-    group
+    refine ⟨u⁻¹,MulAut.conj v,?_,?_⟩
+    · intro β hβ
+      ext x
+      change v * β x * v⁻¹ = β (v*x*v⁻¹)
+      let z := v⁻¹*β v
+      have hz : β v = v*z := by dsimp [z]; group
+      have fix := hβ v (MulAut.conj (β x))
+      change β x * z * (β x)⁻¹ = z at fix
+      have comm : β x * z = z * β x := by
+        simpa only [mul_assoc,inv_mul_cancel,mul_one] using congrArg (· * β x) fix
+      rw [map_mul,map_mul,map_inv,hz,mul_inv_rev]
+      calc
+        _ = v*(β x*z)*z⁻¹*v⁻¹ := by group
+        _ = _ := by rw [comm]; group
+    · change u*v*u⁻¹*v⁻¹ = (u⁻¹)⁻¹*(v*u⁻¹*v⁻¹)
+      group

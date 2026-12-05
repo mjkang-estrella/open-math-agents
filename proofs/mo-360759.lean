@@ -1,18 +1,19 @@
 import OMAStatements.S_mo_360759
-import Mathlib
 
 open Matrix
 
 theorem OMA.solution : type_of% @OMA.S_mo_360759.main := by
   intro V _ _ G _
-  have hA : (G.lapMatrix ℝ).IsHermitian := G.isHermitian_lapMatrix ℝ
-  refine ⟨hA.eigenvectorBasis, hA.eigenvalues, hA.mulVec_eigenvectorBasis, fun x => ⟨?_, ?_, ?_⟩⟩
-  · exact hA.eigenvectorBasis.sum_repr x
-  · rw [← EuclideanSpace.norm_sq_eq, LinearIsometryEquiv.norm_map]
-  · have hx := hA.eigenvectorBasis.sum_repr x
-    calc G.lapMatrix ℝ *ᵥ ⇑x = G.lapMatrix ℝ *ᵥ
-          ⇑(∑ j, hA.eigenvectorBasis.repr x j • hA.eigenvectorBasis j) := by rw [hx]
-      _ = ∑ j, (hA.eigenvalues j * hA.eigenvectorBasis.repr x j) • ⇑(hA.eigenvectorBasis j) := by
-        rw [WithLp.ofLp_sum, Matrix.mulVec_sum]
-        refine Finset.sum_congr rfl (fun j _ => ?_)
-        rw [WithLp.ofLp_smul, Matrix.mulVec_smul, hA.mulVec_eigenvectorBasis, smul_smul, mul_comm]
+  let M := G.lapMatrix ℝ
+  have hM : M.IsHermitian := G.isHermitian_lapMatrix (R := ℝ)
+  let b := hM.eigenvectorBasis
+  let freq := hM.eigenvalues
+  refine ⟨b,freq,hM.mulVec_eigenvectorBasis,fun x => ⟨b.sum_repr x,?_,?_⟩⟩
+  · rw [← PiLp.norm_sq_eq_of_L2,LinearIsometryEquiv.norm_map]
+  · have he := congrArg (fun y : EuclideanSpace ℝ V => WithLp.ofLp y) (b.sum_repr x)
+    simp only [WithLp.ofLp_sum, WithLp.ofLp_smul] at he
+    change M *ᵥ WithLp.ofLp x = _
+    rw [← he,Matrix.mulVec_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [Matrix.mulVec_smul,hM.mulVec_eigenvectorBasis,smul_smul,mul_comm]

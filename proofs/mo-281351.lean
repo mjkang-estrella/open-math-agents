@@ -1,69 +1,54 @@
 import OMAStatements.S_mo_281351
-import Mathlib
 
-open CategoryTheory CategoryTheory.Limits
-open OMA.S_mo_281351
-
-namespace OMA.P_mo_281351
-
-universe u u' v v'
-
-private theorem compatible_iff {C : Type u} {D : Type u'} [Category.{v} C] [Category.{v'} D]
-    {F : C ⥤ D} {U : D ⥤ C} (adj : F ⊣ U) {B X : D} {I : C}
-    (q : U.obj B ⟶ I) (h : B ⟶ X) (j : F.obj I ⟶ X) :
-    adj.counit.app B ≫ h = F.map q ≫ j ↔ q ≫ adj.homEquiv I X j = U.map h := by
-  have hc : adj.homEquiv (U.obj B) B (adj.counit.app B) = 𝟙 (U.obj B) := by
-    rw [← adj.homEquiv_symm_id B, Equiv.apply_symm_apply]
-  have hAdj := adj.homEquiv_naturality_left_square_iff q j (adj.counit.app B) h
-  change (q ≫ adj.homEquiv I X j =
-      adj.homEquiv (U.obj B) B (adj.counit.app B) ≫ U.map h) ↔
-      F.map q ≫ j = adj.counit.app B ≫ h at hAdj
-  rw [hc, Category.id_comp] at hAdj
-  exact ⟨fun w => hAdj.mpr w.symm, fun w => (hAdj.mp w).symm⟩
-
-end OMA.P_mo_281351
-
-open OMA.P_mo_281351
-
+open CategoryTheory CategoryTheory.Limits OMA.S_mo_281351
 theorem OMA.solution : type_of% @OMA.S_mo_281351.main := by
+  classical
   intro C D _ _ F U _ adj B I q _
-  have right_unique {X : D} {h : B ⟶ X} {r s : F.obj I ⟶ X}
-      (hr : adj.counit.app B ≫ h = F.map q ≫ r)
-      (hs : adj.counit.app B ≫ h = F.map q ≫ s) : r = s := by
-    apply (adj.homEquiv I X).injective
-    exact (cancel_epi q).mp
-      (((compatible_iff adj q h r).mp hr).trans ((compatible_iff adj q h s).mp hs).symm)
+  let e : F.obj (U.obj B) ⟶ B := adj.counit.app B
+  have he : adj.homEquiv _ B e = 𝟙 _ := by
+    change (adj.homEquiv (U.obj B) B) (adj.counit.app B) = 𝟙 _
+    rw [← adj.homEquiv_symm_id B,Equiv.apply_symm_apply]
+  have square {X : D} (a : B ⟶ X) (b : F.obj I ⟶ X) :
+      e ≫ a = F.map q ≫ b ↔ U.map a = q ≫ adj.homEquiv I X b := by
+    rw [← (adj.homEquiv _ X).injective.eq_iff, adj.homEquiv_naturality_right,
+      adj.homEquiv_naturality_left, he, Category.id_comp]
+  have uniqueLeg {X : D} {a : B ⟶ X} {b b' : F.obj I ⟶ X}
+      (h : e ≫ a = F.map q ≫ b) (h' : e ≫ a = F.map q ≫ b') : b = b' :=
+    (adj.homEquiv I X).injective ((cancel_epi q).mp
+      (((square a b).mp h).symm.trans ((square a b').mp h')))
+  have make {X : D} (a : B ⟶ X) (b : I ⟶ U.obj X) (h : q ≫ b = U.map a) :
+      e ≫ a = F.map q ≫ (adj.homEquiv I X).symm b := by
+    apply (square ..).mpr
+    simpa using h.symm
   constructor
-  · rintro ⟨P, p, ⟨k, hk⟩, hp⟩
-    let i := (adj.homEquiv I P).symm k
-    have w : adj.counit.app B ≫ p = F.map q ≫ i :=
-      (compatible_iff adj q p i).mpr (by simpa only [i, Equiv.apply_symm_apply] using hk)
-    refine (IsPushout.mk' w ?_ ?_).hasPushout
-    · intro X d e heq _
-      have he : Admissible U q (p ≫ e) :=
-        ⟨k ≫ U.map e, by rw [← Category.assoc, hk, U.map_comp]⟩
-      exact (hp X (p ≫ e) he).unique heq rfl
-    · intro X h j hj
-      have hh : Admissible U q h := ⟨adj.homEquiv I X j, (compatible_iff adj q h j).mp hj⟩
-      obtain ⟨d, hd, _⟩ := hp X h hh
-      refine ⟨d, hd, right_unique ?_ hj⟩
-      rw [← Category.assoc, ← w, Category.assoc, hd]
-  · intro hPushout
-    let _ := hPushout
-    let p := pushout.inl (adj.counit.app B) (F.map q)
-    let i := pushout.inr (adj.counit.app B) (F.map q)
-    have square : IsPushout (adj.counit.app B) (F.map q) p i :=
-      IsPushout.of_hasPushout _ _
-    refine ⟨_, p, ⟨adj.homEquiv I _ i, (compatible_iff adj q p i).mp square.w⟩, ?_⟩
-    rintro X h ⟨k, hk⟩
-    let j := (adj.homEquiv I X).symm k
-    have hj : adj.counit.app B ≫ h = F.map q ≫ j :=
-      (compatible_iff adj q h j).mpr (by simpa only [j, Equiv.apply_symm_apply] using hk)
-    let d := square.desc h j hj
-    have hd : p ≫ d = h := square.inl_desc h j hj
-    refine ⟨d, hd, ?_⟩
-    intro e he
-    apply square.hom_ext (he.trans hd.symm)
-    apply right_unique (h := h)
-    · rw [← Category.assoc, ← square.w, Category.assoc, he]
-    · rw [← Category.assoc, ← square.w, Category.assoc, hd]
+  · rintro ⟨P,p,⟨k,hk⟩,hu⟩
+    let d := (adj.homEquiv I P).symm k
+    have hd : e ≫ p = F.map q ≫ d := make p k hk
+    let c := PushoutCocone.mk p d hd
+    apply HasColimit.mk
+    refine ⟨c, PushoutCocone.isColimitAux' c ?_⟩
+    intro s
+    have hs : Admissible U q s.inl := ⟨_, ((square _ _).mp s.condition).symm⟩
+    let f := Classical.choose (hu s.pt s.inl hs)
+    obtain ⟨hf,huniq⟩ := Classical.choose_spec (hu s.pt s.inl hs)
+    refine ⟨f,hf,?_,fun hm _ => huniq _ hm⟩
+    change d ≫ f = s.inr
+    apply uniqueLeg (a := s.inl) _ s.condition
+    rw [← hf, ← Category.assoc, hd, Category.assoc]
+  · intro hpush
+    letI : HasPushout e (F.map q) := hpush
+    let p := pushout.inl e (F.map q)
+    let d := pushout.inr e (F.map q)
+    have hp : e ≫ p = F.map q ≫ d := pushout.condition
+    refine ⟨_,p,⟨_, ((square _ _).mp hp).symm⟩,?_⟩
+    rintro X a ⟨k,hk⟩
+    let b := (adj.homEquiv I X).symm k
+    have hb : e ≫ a = F.map q ≫ b := make a k hk
+    refine ⟨pushout.desc a b hb, pushout.inl_desc a b hb,?_⟩
+    intro z hz
+    apply pushout.hom_ext
+    · exact hz.trans (pushout.inl_desc a b hb).symm
+    · rw [pushout.inr_desc]
+      apply uniqueLeg (a := a) _ hb
+      change e ≫ a = F.map q ≫ d ≫ z
+      rw [← hz, ← Category.assoc, hp, Category.assoc]

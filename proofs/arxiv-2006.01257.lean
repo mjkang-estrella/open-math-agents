@@ -1,28 +1,30 @@
 import OMAStatements.S_arxiv_2006_01257
-import Mathlib
 
 open NumberField Polynomial
 
-theorem OMA.charpoly_two (E : Type*) [Field E] [NumberField E] (h : Module.finrank ℚ E = 2)
-    (x : 𝓞 E) :
-    (Algebra.lmul ℤ (𝓞 E) x).charpoly =
-      X ^ 2 - C (Algebra.trace ℤ (𝓞 E) x) * X + C (Algebra.norm ℤ x) := by
-  have hr : Module.finrank ℤ (𝓞 E) = 2 := (NumberField.RingOfIntegers.rank E).trans h
-  let b := Module.finBasisOfFinrankEq ℤ (𝓞 E) hr
-  rw [← LinearMap.charpoly_toMatrix _ b, Matrix.charpoly_fin_two, Algebra.trace_eq_matrix_trace b,
-    Algebra.norm_eq_matrix_det b]
-  simp [Matrix.trace_fin_two, Algebra.leftMulMatrix_apply]
-
 theorem OMA.solution : type_of% @OMA.S_arxiv_2006_01257.main := by
-  intro E _ _ _ h η N _ a
-  rw [OMA.charpoly_two E h]
-  simp only [Polynomial.map_add, Polynomial.map_sub, Polynomial.map_pow, Polynomial.map_mul,
-    Polynomial.map_X, Polynomial.map_C, Polynomial.map_intCast, Polynomial.IsRoot.def, eval_add, eval_sub, eval_pow,
-    eval_mul, eval_X, eval_C, eval_intCast, eq_intCast]
-  have hu : (a : ZMod N) * (↑a⁻¹ : ZMod N) = 1 := Units.mul_inv a
+  classical
+  intro E _ _ _ h η N hN a
+  let B := Module.finBasis ℤ (𝓞 E)
+  let M := Algebra.lmul ℤ (𝓞 E) (η : 𝓞 E)
+  have hB : Fintype.card (Fin (Module.finrank ℤ (𝓞 E))) = 2 := by
+    simpa [RingOfIntegers.rank] using h
+  have hc : M.charpoly = X^2 - C (Algebra.trace ℤ (𝓞 E) (η : 𝓞 E))*X +
+      C (Algebra.norm ℤ (η : 𝓞 E)) := by
+    rw [← M.charpoly_toMatrix B,(LinearMap.toMatrix B B M).charpoly_of_card_eq_two hB,
+      Algebra.trace_apply,Algebra.norm_apply,LinearMap.trace_eq_matrix_trace ℤ B,LinearMap.det_toMatrix]
+  change ((M.charpoly).map (Int.castRingHom (ZMod N))).IsRoot (a : ZMod N) ↔ _
+  rw [hc,Polynomial.IsRoot,Polynomial.eval_map]
+  simp only [eval₂_add,eval₂_sub,eval₂_mul,eval₂_pow,eval₂_X,eval₂_C]
+  let x : ZMod N := ↑a
+  let y : ZMod N := ↑a⁻¹
+  have hxy : x*y = 1 := Units.mul_inv a
+  have hyx : y*x = 1 := Units.inv_mul a
+  let t : ZMod N := Algebra.trace ℤ (𝓞 E) (η : 𝓞 E)
+  let n : ZMod N := Algebra.norm ℤ (η : 𝓞 E)
+  change x^2-t*x+n=0 ↔ x+n*y=t
   constructor
-  · intro h1
-    linear_combination (↑a⁻¹ : ZMod N) * h1 +
-      ((Algebra.trace ℤ (𝓞 E) (η : 𝓞 E) : ZMod N) - a) * hu
-  · intro h1
-    linear_combination (a : ZMod N) * h1 - (Algebra.norm ℤ (η : 𝓞 E) : ZMod N) * hu
+  · intro he
+    linear_combination y*he-(x-t)*hxy
+  · intro he
+    linear_combination x*he-n*hyx

@@ -1,96 +1,79 @@
 import OMAStatements.S_arxiv_2206_00456
-import Mathlib
 
--- Lemma 2.7 of arXiv:2206.00456. Let G be the product over i of (z_i - 0)(z_i - 1)...(z_i - (m_i - 1)),
--- a polynomial with leading monomial z^m. If deg P < ht(m), then Q = G(m) P - P(m) G has total degree
--- ht(m) with nonzero coefficient at z^m, yet it vanishes on the whole box, contradicting the
--- combinatorial Nullstellensatz.
+open Finset Finsupp MvPolynomial MonomialOrder
 
-open MvPolynomial Finset in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2206_00456.main := by
   classical
-  intro l m P hm hk
-  by_contra hlt
-  push Not at hlt
-  set G : MvPolynomial (Fin l) ℚ := ∏ i, ∏ j ∈ range (m i), (X i - C (j : ℚ)) with hG
-  set t : Fin l →₀ ℕ := Finsupp.equivFunOnFinite.symm m with ht
-  have htdeg : t.degree = ∑ i, m i := by
-    rw [Finsupp.degree_eq_sum]
-    rfl
-  have hinner : ∀ i, (MonomialOrder.degLex).Monic (∏ j ∈ range (m i), (X i - C (j : ℚ))) :=
-    fun i => MonomialOrder.Monic.prod (fun r _ => MonomialOrder.monic_X_sub_C _ i _)
-  have hGmonic : (MonomialOrder.degLex).Monic G := MonomialOrder.Monic.prod (fun i _ => hinner i)
-  have hGdeg : (MonomialOrder.degLex).degree G = t := by
-    rw [hG, MonomialOrder.degree_prod_of_regular]
-    · have : ∀ i, (MonomialOrder.degLex).degree (∏ j ∈ range (m i), (X i - C (j : ℚ)))
-          = Finsupp.single i (m i) := by
-        intro i
-        rw [MonomialOrder.degree_prod_of_regular]
-        · rw [Finset.sum_congr rfl (fun (r : ℕ) _ => MonomialOrder.degree_X_sub_C MonomialOrder.degLex i (r : ℚ))]
-          simp
-        · intro r _
-          rw [MonomialOrder.monic_X_sub_C]
-          exact isRegular_one
-      simp only [this]
-      ext i
-      simp [ht, Finsupp.single_apply]
-    · intro i _
-      rw [(hinner i).leadingCoeff_eq_one]
-      exact isRegular_one
-  have hGcoeff : coeff t G = 1 := by
-    have := hGmonic.leadingCoeff_eq_one
-    rwa [MonomialOrder.leadingCoeff, hGdeg] at this
-  have hGtot : G.totalDegree ≤ ∑ i, m i := by
-    refine (totalDegree_finsetProd _ _).trans (Finset.sum_le_sum fun i _ => ?_)
-    refine (totalDegree_finsetProd _ _).trans ?_
-    calc ∑ j ∈ range (m i), (X i - C (j : ℚ) : MvPolynomial (Fin l) ℚ).totalDegree
-        ≤ ∑ j ∈ range (m i), 1 := Finset.sum_le_sum fun j _ => by
-          refine (totalDegree_sub _ _).trans (max_le ?_ ?_)
-          · rw [totalDegree_X]
-          · rw [totalDegree_C]; exact Nat.zero_le _
-      _ = m i := by simp
-  set a : ℚ := eval (fun i => (m i : ℚ)) G with ha
-  set b : ℚ := eval (fun i => (m i : ℚ)) P with hb
-  set Q : MvPolynomial (Fin l) ℚ := a • P - b • G with hQ
-  have hPcoeff : coeff t P = 0 := coeff_eq_zero_of_totalDegree_lt (by
-    change P.totalDegree < t.degree
-    rw [htdeg]; exact hlt)
-  have hQcoeff : coeff t Q ≠ 0 := by
-    simp [hQ, hPcoeff, hGcoeff, hm]
-  have hQtot : Q.totalDegree = t.degree := by
+  intro l m P hP hz
+  by_contra! hlt
+  let F : MvPolynomial (Fin l) ℚ := ∏ i, ∏ k ∈ range (m i), (X i-C (k:ℚ))
+  let t : Fin l →₀ ℕ := ∑ i, Finsupp.single i (m i)
+  have hti (i : Fin l) : t i = m i := by
+    simp [t,Finsupp.sum_apply,Finsupp.single_apply]
+  have ht : t.degree = ∑ i, m i := by rw [degree_eq_sum]; simp only [hti]
+  have hmon (i : Fin l) : degLex.Monic (∏ k ∈ range (m i), (X i-C (k:ℚ))) :=
+    Monic.prod (fun k _ => degLex.monic_X_sub_C i (k:ℚ))
+  have hdeg : degLex.degree F = t := by
+    dsimp only [F,t]
+    rw [degLex.degree_prod (fun i _ => (hmon i).ne_zero)]
+    apply sum_congr rfl
+    intro i _
+    rw [degLex.degree_prod (P := fun k : ℕ => X i-C (k:ℚ)) (fun k _ => (degLex.monic_X_sub_C i (k:ℚ)).ne_zero)]
+    simp only [degLex.degree_X_sub_C,sum_const,card_range]
+    ext j
+    simp [Finsupp.single_apply,nsmul_eq_mul,mul_ite]
+  have hcF : F.coeff t = 1 := by
+    rw [← hdeg]
+    exact (Monic.prod (fun i _ => hmon i)).coeff_degree
+  have hF : F.totalDegree = t.degree := by rw [← degree_degLexDegree,hdeg]
+  let v (k : Fin l → ℕ) : Fin l → ℚ := fun i => k i
+  have hEval (k : Fin l → ℕ) :
+      eval (v k) F = ∏ i, ∏ j ∈ range (m i), ((k i : ℚ)-j) := by
+    simp [F,v,map_prod]
+  have hFM : eval (v m) F ≠ 0 := by
+    rw [hEval]
+    refine Finset.prod_ne_zero_iff.mpr (fun i _ => Finset.prod_ne_zero_iff.mpr (fun j hj => ?_))
+    have hji := mem_range.mp hj
+    exact sub_ne_zero.mpr (by exact_mod_cast (ne_of_gt hji))
+  let c := eval (v m) P / eval (v m) F
+  have hc : c ≠ 0 := div_ne_zero hP hFM
+  let Q := P-C c*F
+  have hp0 : P.coeff t = 0 := by
+    by_contra hn
+    have hh := le_totalDegree (MvPolynomial.mem_support_iff.mpr hn)
+    change t.degree ≤ P.totalDegree at hh
+    omega
+  have hq : Q.coeff t ≠ 0 := by
+    simp [Q,coeff_sub,coeff_C_mul,hcF,hp0,hc]
+  have hqd : Q.totalDegree = t.degree := by
     apply le_antisymm
-    · rw [htdeg]
-      refine (totalDegree_sub _ _).trans (max_le ?_ ?_)
-      · exact (totalDegree_smul_le _ _).trans hlt.le
-      · exact (totalDegree_smul_le _ _).trans hGtot
-    · have := le_totalDegree (mem_support_iff.mpr hQcoeff)
-      rw [Finsupp.degree_eq_sum]
-      simpa [Finsupp.sum_fintype] using this
-  obtain ⟨s, hs, hsne⟩ := combinatorial_nullstellensatz_exists_eval_nonzero Q t hQcoeff hQtot
-    (fun i => (range (m i + 1)).image (fun j : ℕ => (j : ℚ))) (fun i => by
-      rw [Finset.card_image_of_injective _ Nat.cast_injective]
-      simp [ht])
-  have hs' : ∀ i, ∃ j : ℕ, j ≤ m i ∧ (j : ℚ) = s i := fun i => by
-    obtain ⟨j, hj, hj'⟩ := Finset.mem_image.mp (hs i)
-    exact ⟨j, Nat.lt_succ_iff.mp (Finset.mem_range.mp hj), hj'⟩
-  choose k hkm hks using hs'
-  have hsk : s = fun i => (k i : ℚ) := funext fun i => (hks i).symm
-  apply hsne
-  rw [hsk]
-  by_cases hkeq : k = m
-  · subst hkeq
-    simp only [hQ, map_sub, smul_eval]
-    rw [← ha, ← hb]
-    ring
-  · have hP0 := hk k hkm hkeq
-    have hG0 : eval (fun i => (k i : ℚ)) G = 0 := by
-      obtain ⟨i, hi⟩ : ∃ i, k i ≠ m i := by
-        by_contra h
-        push Not at h
-        exact hkeq (funext h)
-      rw [hG, map_prod]
-      refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
-      rw [map_prod]
-      refine Finset.prod_eq_zero (Finset.mem_range.mpr (lt_of_le_of_ne (hkm i) hi)) ?_
-      simp
-    simp [hQ, hP0, hG0]
+    · apply (totalDegree_sub _ _).trans
+      apply max_le ((by omega) : P.totalDegree ≤ t.degree)
+      exact (totalDegree_mul _ _).trans_eq (by rw [totalDegree_C,zero_add,hF])
+    · exact le_totalDegree (MvPolynomial.mem_support_iff.mpr hq)
+  let S (i : Fin l) := (range (m i+1)).image (fun j : ℕ => (j:ℚ))
+  have hcard (i : Fin l) : (S i).card = m i+1 := by
+    dsimp only [S]
+    rw [card_image_of_injective _ Nat.cast_injective,card_range]
+  obtain ⟨x,hx,hxq⟩ := combinatorial_nullstellensatz_exists_eval_nonzero Q t hq hqd S
+    (fun i => by rw [hti,hcard]; omega)
+  let k (i : Fin l) := (mem_image.mp (hx i)).choose
+  have hk (i : Fin l) : k i ∈ range (m i+1) ∧ (k i : ℚ) = x i :=
+    (mem_image.mp (hx i)).choose_spec
+  have hkm : k ≤ m := fun i => Nat.lt_succ_iff.mp (mem_range.mp (hk i).1)
+  have heq : x = v k := funext fun i => (hk i).2.symm
+  rw [heq] at hxq
+  apply hxq
+  change eval (v k) (P-C c*F) = 0
+  rw [map_sub,map_mul,eval_C]
+  by_cases he : k=m
+  · rw [he]
+    rw [show c * eval (v m) F = eval (v m) P from div_mul_cancel₀ _ hFM,sub_self]
+  · have h := hz k hkm he
+    change eval (v k) P = 0 at h
+    have hi : ∃ i, k i < m i := by
+      by_contra! hh
+      exact he (funext fun i => le_antisymm (hkm i) (hh i))
+    obtain ⟨i,hi⟩ := hi
+    rw [h,hEval,Finset.prod_eq_zero (mem_univ i) (Finset.prod_eq_zero (mem_range.mpr hi) (sub_self _)),
+      mul_zero,sub_zero]

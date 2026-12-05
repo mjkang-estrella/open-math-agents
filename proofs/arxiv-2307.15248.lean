@@ -1,26 +1,19 @@
 import OMAStatements.S_arxiv_2307_15248
-import Mathlib
 
+open Representation in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2307_15248.main := by
-  intro p _ G _ _ _ V _ _ _ ρ hP hirr hfaith
-  refine ⟨hP.center_nontrivial, ?_⟩
-  have : ρ.IsIrreducible := hirr
-  let e : ℂ ≃ₐ[ℂ] Representation.IntertwiningMap ρ ρ :=
-    AlgEquiv.ofBijective (Algebra.ofId ℂ (Representation.IntertwiningMap ρ ρ))
-      Representation.IsIrreducible.algebraMap_intertwiningMap_bijective_of_isAlgClosed
-  let φ : Subgroup.center G →* Representation.IntertwiningMap ρ ρ :=
-    { toFun := fun z =>
-        { toLinearMap := ρ z.1
-          isIntertwining' := fun g => by
-            ext v
-            change (ρ z.1 * ρ g) v = (ρ g * ρ z.1) v
-            rw [← map_mul, ← map_mul, Subgroup.mem_center_iff.mp z.2 g] }
-      map_one' := by ext v; simp
-      map_mul' := fun z₁ z₂ => by ext v; simp }
-  let ψ : Subgroup.center G →* ℂ := e.symm.toMonoidHom.comp φ
-  have hψ_inj : Function.Injective ψ := by
-    intro z₁ z₂ h
-    have hφ : φ z₁ = φ z₂ := e.symm.injective h
-    have hlin : (φ z₁).toLinearMap = (φ z₂).toLinearMap := congrArg (·.toLinearMap) hφ
-    exact Subtype.ext (hfaith hlin)
-  exact isCyclic_of_injective_ringHom ψ hψ_inj
+  classical
+  intro p _ G _ _ _ V _ _ _ ρ hp hρ hf
+  letI : ρ.IsIrreducible := hρ
+  let J := IntertwiningMap ρ ρ
+  let e : ℂ ≃+* J := RingEquiv.ofBijective (algebraMap ℂ J) IsIrreducible.algebraMap_intertwiningMap_bijective_of_isAlgClosed
+  let f : Subgroup.center G →* J := {
+    toFun := fun z => ⟨ρ z.val,fun g => by
+      change ρ z.val * ρ g = ρ g * ρ z.val
+      rw [← map_mul,← map_mul,(Subgroup.mem_center_iff.mp z.property g)]⟩
+    map_one' := by ext v; change ρ 1 v = v; simp
+    map_mul' := by intro a b; ext v; change ρ (a.val*b.val) v = ρ a.val (ρ b.val v); simp }
+  have inj : Function.Injective f := by
+    intro a b h
+    exact Subtype.ext (hf (congrArg (fun x : J => x.toLinearMap) h))
+  exact ⟨hp.center_nontrivial,isCyclic_of_injective_ringHom (e.symm.toMonoidHom.comp f) (e.symm.injective.comp inj)⟩

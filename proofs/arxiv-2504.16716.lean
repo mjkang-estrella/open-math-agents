@@ -1,103 +1,63 @@
 import OMAStatements.S_arxiv_2504_16716
-import Mathlib
 
-open OMA.S_arxiv_2504_16716
-
-namespace OMA.P_arxiv_2504_16716
-
-lemma card_mult (l a : ℕ) (hl : 0 < l) (hd : a ∣ l) :
-    ((Finset.Ioo 0 l).filter (fun k => a ∣ k)).card = l / a - 1 := by
-  have h1 := Nat.Ioc_filter_dvd_card_eq_div l a
-  have h2 : (Finset.Ioc 0 l).filter (fun k => a ∣ k)
-      = insert l ((Finset.Ioo 0 l).filter (fun k => a ∣ k)) := by
-    ext x
-    simp only [Finset.mem_filter, Finset.mem_Ioc, Finset.mem_insert, Finset.mem_Ioo]
-    constructor
-    · rintro ⟨⟨h0, hx⟩, hdx⟩
-      rcases Nat.lt_or_eq_of_le hx with h | h
-      · exact Or.inr ⟨⟨h0, h⟩, hdx⟩
-      · exact Or.inl h
-    · rintro (h | ⟨⟨h0, h⟩, hdx⟩)
-      · subst h; exact ⟨⟨hl, le_refl _⟩, hd⟩
-      · exact ⟨⟨h0, h.le⟩, hdx⟩
-  rw [h2, Finset.card_insert_of_notMem (by simp)] at h1
-  omega
-
-lemma lcm_pair_eq (l x y : ℕ) (hx : 0 < x) (hy : 0 < y) (hxl : x ∣ l) (hyl : y ∣ l)
-    (hc : Nat.Coprime (l / x) (l / y)) : Nat.lcm x y = l := by
-  have hL : Nat.lcm x y ∣ l := Nat.lcm_dvd hxl hyl
-  obtain ⟨c, hcl⟩ := hL
-  have hLpos : 0 < Nat.lcm x y := Nat.lcm_pos hx hy
-  obtain ⟨u, hu⟩ := Nat.dvd_lcm_left x y
-  obtain ⟨v, hv⟩ := Nat.dvd_lcm_right x y
-  have hwx : l / x = u * c := by
-    rw [hcl, hu, mul_assoc, Nat.mul_div_cancel_left _ hx]
-  have hwy : l / y = v * c := by
-    rw [hcl, hv, mul_assoc, Nat.mul_div_cancel_left _ hy]
-  have hc1 : c ∣ Nat.gcd (l / x) (l / y) :=
-    Nat.dvd_gcd (by rw [hwx]; exact Dvd.intro_left _ rfl) (by rw [hwy]; exact Dvd.intro_left _ rfl)
-  rw [hc] at hc1
-  have : c = 1 := Nat.dvd_one.mp hc1
-  rw [hcl, this, mul_one]
-
-end OMA.P_arxiv_2504_16716
-
-open OMA.P_arxiv_2504_16716
-
+open Finset in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2504_16716.main := by
-  intro n a hn hpos hsum hcop
-  set l := Finset.univ.lcm a with hl
-  have hdvd : ∀ i, a i ∣ l := fun i => Finset.dvd_lcm (Finset.mem_univ i)
-  have hlpos : 0 < l := by
-    rw [Nat.pos_iff_ne_zero, hl, Ne, Finset.lcm_eq_zero_iff]
-    simp only [Finset.mem_univ, true_and, not_exists]
-    intro i; exact (hpos i).ne'
-  -- sum of weights
-  have hw : ∑ i, l / a i = l := by
-    have : ∑ i, ((l / a i : ℕ) : ℚ) = (l : ℚ) := by
-      have e : ∀ i, ((l / a i : ℕ) : ℚ) = (l : ℚ) * (1 / (a i : ℚ)) := by
-        intro i
-        rw [Nat.cast_div (hdvd i) (by exact_mod_cast (hpos i).ne')]
-        ring
-      simp_rw [e]
-      rw [← Finset.mul_sum, hsum, mul_one]
-    exact_mod_cast this
-  have hw1 : ∀ i, 1 ≤ l / a i := fun i =>
-    (Nat.one_le_div_iff (hpos i)).mpr (Nat.le_of_dvd hlpos (hdvd i))
-  have hsub : ∑ i, (l / a i - 1) + n = l := by
-    have : ∑ i : Fin n, (l / a i - 1) + ∑ i : Fin n, 1 = ∑ i, l / a i := by
-      rw [← Finset.sum_add_distrib]
-      apply Finset.sum_congr rfl
-      intro i _
-      have := hw1 i
-      omega
-    simpa [hw] using this
-  -- the complement is a disjoint union
-  set S := Finset.Ioo 0 l with hS
-  have hunion : S.filter (fun k => ¬ ∀ i, ¬ a i ∣ k)
-      = Finset.univ.biUnion (fun i => S.filter (fun k => a i ∣ k)) := by
-    ext k
-    simp only [Finset.mem_filter, Finset.mem_biUnion, Finset.mem_univ, true_and, not_forall,
-      not_not]
-    constructor
-    · rintro ⟨hk, i, hi⟩; exact ⟨i, hk, hi⟩
-    · rintro ⟨i, hk, hi⟩; exact ⟨hk, i, hi⟩
-  have hdisj : ∀ i ∈ (Finset.univ : Finset (Fin n)), ∀ j ∈ (Finset.univ : Finset (Fin n)), i ≠ j →
-      Disjoint (S.filter (fun k => a i ∣ k)) (S.filter (fun k => a j ∣ k)) := by
-    intro i _ j _ hij
-    rw [Finset.disjoint_left]
-    intro k hki hkj
-    simp only [hS, Finset.mem_filter, Finset.mem_Ioo] at hki hkj
-    have hL := lcm_pair_eq l (a i) (a j) (hpos i) (hpos j) (hdvd i) (hdvd j) (hcop i j hij)
-    have : l ∣ k := by rw [← hL]; exact Nat.lcm_dvd hki.2 hkj.2
-    have := Nat.le_of_dvd hki.1.1 this
-    omega
-  have hcardU : (S.filter (fun k => ¬ ∀ i, ¬ a i ∣ k)).card = ∑ i, (l / a i - 1) := by
-    rw [hunion, Finset.card_biUnion hdisj]
-    apply Finset.sum_congr rfl
-    intro i _
-    exact card_mult l (a i) hlpos (hdvd i)
-  have hS' : S.card = l - 1 := by rw [hS, Nat.card_Ioo, Nat.sub_zero]
-  have htot := Finset.card_filter_add_card_filter_not (s := S) (fun k => ∀ i, ¬ a i ∣ k)
-  rw [hcardU, hS'] at htot
+  classical
+  intro n a hn ha hsum hcop
+  let L := univ.lcm a
+  let q (i) := L/a i
+  have pos : 0 < L := Nat.pos_of_ne_zero (Finset.lcm_ne_zero_iff.mpr fun i _ => (ha i).ne')
+  have dvd (i) : a i ∣ L := Finset.dvd_lcm (mem_univ i)
+  have mul (i) : q i * a i = L := Nat.div_mul_cancel (dvd i)
+  have qp (i) : 0 < q i := Nat.div_pos (Nat.le_of_dvd pos (dvd i)) (ha i)
+  have qdvd (i) : q i ∣ L := ⟨a i,(mul i).symm⟩
+  have inv (i) : L/q i = a i := by
+    calc L/q i = (a i * q i)/q i := congrArg (· / q i) (by rw [mul_comm,mul])
+         _ = _ := Nat.mul_div_cancel _ (qp i)
+  have sum : ∑ i, q i = L := by
+    have h : ∀ i, (L:ℚ) * (1 / (a i:ℚ)) = q i := by
+      intro i
+      have eq := congrArg (Nat.cast : ℕ → ℚ) (mul i)
+      push_cast at eq
+      field_simp [show (a i:ℚ) ≠ 0 by exact_mod_cast (ha i).ne']
+      linarith
+    have hh := congrArg ((L:ℚ) * ·) hsum
+    simpa only [mul_sum,mul_one,h,← Nat.cast_sum,Nat.cast_inj] using hh
+  let S := Ioo 0 L
+  let M (i) := S.filter (a i ∣ ·)
+  have card (i) : (M i).card + 1 = q i := by
+    have eq : (Ioc 0 L).filter (a i ∣ ·) = insert L (M i) := by
+      ext x
+      simp [M,S,Finset.mem_Ioc,Finset.mem_Ioo,dvd]
+      by_cases e : x=L <;> simp_all <;> omega
+    have nn : L ∉ M i := by simp [M,S]
+    simpa [eq,nn,q] using (Nat.Ioc_filter_dvd_card_eq_div L (a i))
+  have pairs : ((univ : Finset (Fin n)) : Set (Fin n)).PairwiseDisjoint M := by
+    intro i _ j _ h
+    apply Finset.disjoint_left.mpr
+    intro k hi hj
+    obtain ⟨hk,hik⟩ := mem_filter.mp hi
+    have hjk := (mem_filter.mp hj).2
+    have hl : Nat.lcm (a i) (a j) = L := by
+      have cop : Nat.Coprime (q i) (q j) := hcop i j h
+      simpa only [inv,cop.gcd_eq_one,Nat.div_one] using
+        Nat.div_lcm_eq_div_gcd (qdvd i) (qdvd j)
+    have dk : L ∣ k := hl ▸ Nat.lcm_dvd hik hjk
+    have hk' : 0 < k ∧ k < L := mem_Ioo.mp hk
+    exact (not_lt_of_ge (Nat.le_of_dvd hk'.1 dk)) hk'.2
+  have total := congrArg (fun f : Fin n → ℕ => ∑ i, f i) (funext card)
+  simp only [sum_add_distrib,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul,mul_one,sum] at total
+  have sub : univ.biUnion M ⊆ S := by
+    intro k hk
+    obtain ⟨i,_,hi⟩ := mem_biUnion.mp hk
+    exact (mem_filter.mp hi).1
+  have rest : S.filter (fun k => ∀ i, ¬a i ∣ k) = S \ univ.biUnion M := by
+    ext k; by_cases hk : k∈S <;> simp [M,hk]
+  change (S.filter _).card = n-1
+  rw [rest]
+  have e := card_sdiff_add_card_eq_card sub
+  rw [card_biUnion pairs] at e
+  have cs : S.card = L-1 := by simp [S,Nat.card_Ioo]
+  have balance : (S \ univ.biUnion M).card + (∑ i, (M i).card) = L-1 := e.trans cs
+  have total' : (∑ i, (M i).card) + n = L := total
   omega

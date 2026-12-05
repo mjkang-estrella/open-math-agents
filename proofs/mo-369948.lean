@@ -1,190 +1,119 @@
 import OMAStatements.S_mo_369948
 
-open CategoryTheory
-
-private lemma leftKanExtension_coyoneda_of_retract
-    {A B : Type} [SmallCategory A] [Category.{0} B]
-    (i : A ⥤ B) [i.Full] (b : B) (a : A) (hR : Retract b (i.obj a)) :
-    (coyoneda.obj (Opposite.op b)).IsLeftKanExtension
-      (𝟙 (i ⋙ coyoneda.obj (Opposite.op b))) := by
-  have huniq : ∀ y : Functor.LeftExtension i (i ⋙ coyoneda.obj (Opposite.op b)),
-      Unique (Functor.LeftExtension.mk (coyoneda.obj (Opposite.op b))
-        (𝟙 (i ⋙ coyoneda.obj (Opposite.op b))) ⟶ y) := by
-    intro y
-    let G : B ⥤ Type := y.right
-    let β : i ⋙ coyoneda.obj (Opposite.op b) ⟶ i ⋙ G := y.hom
-    let ξ : G.obj b := G.map hR.r (β.app a hR.i)
-    let φ : coyoneda.obj (Opposite.op b) ⟶ G := coyonedaEquiv.symm ξ
-    have hfac : 𝟙 (i ⋙ coyoneda.obj (Opposite.op b)) ≫ Functor.whiskerLeft i φ = β := by
-      ext a' f
-      dsimp [φ, ξ]
-      have hnat := ConcreteCategory.congr_hom (β.naturality (i.preimage (hR.r ≫ f))) hR.i
-      dsimp at hnat
-      rw [i.map_preimage] at hnat
-      have hre : hR.i ≫ hR.r ≫ f = f := by
-        rw [← Category.assoc, hR.retract, Category.id_comp]
-      rw [hre] at hnat
-      rw [← Functor.map_comp_apply, ← hnat]
-    refine ⟨⟨StructuredArrow.homMk φ hfac⟩, fun ψ => ?_⟩
-    ext1
-    apply coyonedaEquiv.injective
-    let ψr : coyoneda.obj (Opposite.op b) ⟶ G := ψ.right
-    have hw : ψr.app (i.obj a) hR.i = β.app a hR.i := by
-      have h := ConcreteCategory.congr_hom (NatTrans.congr_app ψ.w a) hR.i
-      dsimp [Functor.LeftExtension.mk] at h
-      exact h
-    have hmap : G.map hR.i (ψr.app b (𝟙 b)) = ψr.app (i.obj a) hR.i := by
-      have h := ConcreteCategory.congr_hom (ψr.naturality hR.i) (𝟙 b)
-      dsimp [ψr] at h
-      rw [Category.id_comp] at h
-      exact h.symm
-    have hξ : ψr.app b (𝟙 b) = ξ := by
-      calc ψr.app b (𝟙 b)
-          = G.map (𝟙 b) (ψr.app b (𝟙 b)) := by simp
-        _ = G.map (hR.i ≫ hR.r) (ψr.app b (𝟙 b)) := by rw [hR.retract]
-        _ = G.map hR.r (G.map hR.i (ψr.app b (𝟙 b))) := by
-            rw [Functor.map_comp_apply]
-        _ = G.map hR.r (β.app a hR.i) := by rw [hmap, hw]
-    exact hξ.trans (coyonedaEquiv.apply_symm_apply ξ).symm
-  exact ⟨⟨@Limits.IsInitial.ofUnique _ _ _ huniq⟩⟩
-
-private lemma retract_of_leftKanExtension_coyoneda
-    {A B : Type} [SmallCategory A] [Category.{0} B]
-    (i : A ⥤ B) (b : B)
-    (α : i ⋙ coyoneda.obj (Opposite.op b) ⟶ i ⋙ coyoneda.obj (Opposite.op b))
-    [(coyoneda.obj (Opposite.op b)).IsLeftKanExtension α] :
-    ∃ a : A, Nonempty (Retract b (i.obj a)) := by
-  let G : B ⥤ Type :=
-    { obj x := { h : b ⟶ x // ∃ a : A, ∃ f : b ⟶ i.obj a, ∃ g : i.obj a ⟶ x, f ≫ g = h }
-      map k := TypeCat.ofHom fun p =>
-        ⟨p.1 ≫ k, let ⟨a, f, g, hfg⟩ := p.2; ⟨a, f, g ≫ k, by rw [← Category.assoc, hfg]⟩⟩
-      map_id _ := by ext p; simp
-      map_comp _ _ := by ext p; simp }
-  let ι : G ⟶ coyoneda.obj (Opposite.op b) :=
-    { app _ := TypeCat.ofHom fun p => p.1
-      naturality _ _ _ := rfl }
-  let β : i ⋙ coyoneda.obj (Opposite.op b) ⟶ i ⋙ G :=
-    { app a := TypeCat.ofHom fun h => ⟨α.app a h, a, α.app a h, 𝟙 (i.obj a), Category.comp_id _⟩
-      naturality a₁ a₂ k := by
-        ext h
-        apply Subtype.ext
-        dsimp [G]
-        exact ConcreteCategory.congr_hom (α.naturality k) h }
-  let σ : coyoneda.obj (Opposite.op b) ⟶ G :=
-    (coyoneda.obj (Opposite.op b)).descOfIsLeftKanExtension α G β
-  have hsec : σ ≫ ι = 𝟙 (coyoneda.obj (Opposite.op b)) := by
-    apply (coyoneda.obj (Opposite.op b)).hom_ext_of_isLeftKanExtension α
-    calc α ≫ Functor.whiskerLeft i (σ ≫ ι)
-        = (α ≫ Functor.whiskerLeft i σ) ≫ Functor.whiskerLeft i ι := by
-            rw [Functor.whiskerLeft_comp, Category.assoc]
-      _ = β ≫ Functor.whiskerLeft i ι := by
-            rw [(coyoneda.obj (Opposite.op b)).descOfIsLeftKanExtension_fac]
-      _ = α := by ext a h; rfl
-      _ = α ≫ Functor.whiskerLeft i (𝟙 (coyoneda.obj (Opposite.op b))) := by
-            rw [Functor.whiskerLeft_id', Category.comp_id]
-  have h1 : (σ.app b (𝟙 b)).1 = 𝟙 b := by
-    simpa [ι] using ConcreteCategory.congr_hom (NatTrans.congr_app hsec b) (𝟙 b)
-  obtain ⟨a, f, g, hfg⟩ := (σ.app b (𝟙 b)).2
-  exact ⟨a, ⟨⟨f, g, hfg.trans h1⟩⟩⟩
-
-private lemma rightKanExtension_coyoneda_of_isDense
-    {A B : Type} [SmallCategory A] [Category.{0} B]
-    (i : A ⥤ B) [i.op.IsDense] (b : B) :
-    (coyoneda.obj (Opposite.op b)).IsRightKanExtension
-      (𝟙 (i ⋙ coyoneda.obj (Opposite.op b))) := by
-  have huniq : ∀ y : Functor.RightExtension i (i ⋙ coyoneda.obj (Opposite.op b)),
-      Unique (y ⟶ Functor.RightExtension.mk (coyoneda.obj (Opposite.op b))
-        (𝟙 (i ⋙ coyoneda.obj (Opposite.op b)))) := by
-    intro y
-    let G : B ⥤ Type := y.left
-    let β : i ⋙ G ⟶ i ⋙ coyoneda.obj (Opposite.op b) := y.hom
-    let c (x : B) (s : G.obj x) :
-        Limits.Cocone (CostructuredArrow.proj i.op (Opposite.op x) ⋙ i.op) :=
-      { pt := Opposite.op b
-        ι :=
-          { app g := (β.app g.left.unop (G.map g.hom.unop s)).op
-            naturality g₁ g₂ φ := by
-              apply Quiver.Hom.unop_inj
-              dsimp [CostructuredArrow.proj]
-              rw [Category.id_comp]
-              change β.app g₂.left.unop (G.map g₂.hom.unop s) ≫ i.map φ.left.unop =
-                β.app g₁.left.unop (G.map g₁.hom.unop s)
-              have hnat := ConcreteCategory.congr_hom
-                (β.naturality φ.left.unop) (G.map g₂.hom.unop s)
-              dsimp at hnat
-              rw [← hnat]
-              have hw : g₂.hom.unop ≫ i.map φ.left.unop = g₁.hom.unop := by
-                have := congr_arg Quiver.Hom.unop (CostructuredArrow.w φ)
-                simpa using this
-              rw [← hw]
-              simp } }
-    let γapp (x : B) (s : G.obj x) : b ⟶ x :=
-      ((i.op.denseAt (Opposite.op x)).desc (c x s)).unop
-    have hγ : ∀ {x : B} (s : G.obj x) {a : A} (u : x ⟶ i.obj a),
-        γapp x s ≫ u = β.app a (G.map u s) := by
-      intro x s a u
-      have hfac1 : (𝟙 (Opposite.op (i.obj a)) ≫ u.op) ≫
-          (i.op.denseAt (Opposite.op x)).desc (c x s) = (β.app a (G.map u s)).op :=
-        (i.op.denseAt (Opposite.op x)).fac (c x s) (CostructuredArrow.mk u.op)
-      rw [Category.id_comp] at hfac1
-      apply Quiver.Hom.op_inj
-      rw [op_comp]
-      exact hfac1
-    let γ : G ⟶ coyoneda.obj (Opposite.op b) :=
-      { app x := TypeCat.ofHom (γapp x)
-        naturality x₁ x₂ f := by
-          ext s
-          apply Quiver.Hom.op_inj
-          apply (i.op.denseAt (Opposite.op x₂)).hom_ext'
-          intro a φ
-          apply Quiver.Hom.unop_inj
-          dsimp [Functor.LeftExtension.mk]
-          simp only [Category.comp_id]
-          change γapp x₂ (G.map f s) ≫ φ.unop = (γapp x₁ s ≫ f) ≫ φ.unop
-          rw [Category.assoc, hγ, hγ]
-          simp }
-    have hfac : Functor.whiskerLeft i γ ≫ 𝟙 (i ⋙ coyoneda.obj (Opposite.op b)) = β := by
-      ext a s
-      have h1 := hγ s (𝟙 (i.obj a))
-      simpa [γ] using h1
-    refine ⟨⟨CostructuredArrow.homMk γ hfac⟩, fun ψ => ?_⟩
-    ext1
-    ext x s
-    apply Quiver.Hom.op_inj
-    apply (i.op.denseAt (Opposite.op x)).hom_ext'
-    intro a φ
-    apply Quiver.Hom.unop_inj
-    dsimp [Functor.LeftExtension.mk]
-    simp only [Category.comp_id]
-    have hψnat : (ψ.left.app x s : b ⟶ x) ≫ φ.unop =
-        ψ.left.app (i.obj a.unop) (G.map φ.unop s) := by
-      have h := ConcreteCategory.congr_hom (ψ.left.naturality φ.unop) s
-      dsimp [Functor.RightExtension.mk, coyoneda] at h
-      exact h.symm
-    have hψfac : ψ.left.app (i.obj a.unop) (G.map φ.unop s) =
-        β.app a.unop (G.map φ.unop s) := by
-      have h := ConcreteCategory.congr_hom
-        (NatTrans.congr_app ψ.w a.unop) (G.map φ.unop s)
-      dsimp [Functor.RightExtension.mk] at h
-      exact h
-    change (ψ.left.app x s : b ⟶ x) ≫ φ.unop = γ.app x s ≫ φ.unop
-    rw [hψnat, hψfac]
-    exact (hγ s φ.unop).symm
-  exact ⟨⟨@Limits.IsTerminal.ofUnique _ _ _ huniq⟩⟩
-
+open CategoryTheory CategoryTheory.Limits Opposite
+namespace OMA.X_mo_369948
+private theorem detect {A B : Type} [SmallCategory A] [Category.{0} B] (i : A ⥤ B)
+    [i.op.IsDense] {b x : B} {f g : b ⟶ x}
+    (h : ∀ a (k : x ⟶ i.obj a), f ≫ k = g ≫ k) : f = g := by
+  apply Quiver.Hom.op_inj
+  apply (i.op.denseAt (op x)).hom_ext'
+  intro a k
+  change 𝟙 _ ≫ k ≫ f.op = 𝟙 _ ≫ k ≫ g.op
+  simpa using congrArg Quiver.Hom.op (h a.unop k.unop)
+end OMA.X_mo_369948
+open OMA.X_mo_369948
 theorem OMA.solution : type_of% @OMA.S_mo_369948.main := by
+  classical
   constructor
-  · intro A B _ _ i _ _ b L' α _
+  · intro A B _ _ i _ _ b L α _
+    let H := coyoneda.obj (op b)
     constructor
     · rintro ⟨e⟩
-      let α' : i ⋙ coyoneda.obj (Opposite.op b) ⟶ i ⋙ coyoneda.obj (Opposite.op b) :=
-        α ≫ Functor.whiskerLeft i e.hom
-      have : (coyoneda.obj (Opposite.op b)).IsLeftKanExtension α' :=
-        Functor.isLeftKanExtension_of_iso e α α' rfl
-      exact retract_of_leftKanExtension_coyoneda i b α'
-    · rintro ⟨a, ⟨hR⟩⟩
-      have := leftKanExtension_coyoneda_of_retract i b a hR
-      exact ⟨Functor.leftKanExtensionUnique L' α (coyoneda.obj (Opposite.op b)) (𝟙 _)⟩
-  · intro A B _ _ i _ _ _ b R' α _
-    have := rightKanExtension_coyoneda_of_isDense i b
-    exact ⟨Functor.rightKanExtensionUnique R' α (coyoneda.obj (Opposite.op b)) (𝟙 _)⟩
+      let S (x : B) := {g : b ⟶ x // ∃ (a : A) (u : b ⟶ i.obj a) (v : i.obj a ⟶ x), u ≫ v = g}
+      let F : B ⥤ Type := {
+        obj := S
+        map := fun {x y} k => ↾fun z => ⟨z.val ≫ k, by
+          obtain ⟨a,u,v,h⟩ := z.property
+          exact ⟨a,u,v ≫ k,by rw [← h,Category.assoc]⟩⟩
+        map_id := by intro x; ext z; simp
+        map_comp := by intro x y z f g; ext t; simp }
+      let inc : F ⟶ H := {app := fun _ => ↾Subtype.val}
+      let γ := α ≫ Functor.whiskerLeft i e.hom
+      let δ : i ⋙ H ⟶ i ⋙ F := {
+        app := fun a => ↾fun g => ⟨γ.app a g, ⟨a,γ.app a g,𝟙 _,Category.comp_id _⟩⟩
+        naturality := by intro x y k; ext g; apply Subtype.ext; exact γ.naturality_apply k g }
+      let d := L.descOfIsLeftKanExtension α F δ
+      have he : d ≫ inc = e.hom := by
+        apply L.hom_ext_of_isLeftKanExtension α
+        ext a z
+        exact congrArg Subtype.val (ConcreteCategory.congr_hom (L.descOfIsLeftKanExtension_fac_app α F δ a) z)
+      let z := e.inv.app b (𝟙 b)
+      obtain ⟨a,u,v,h⟩ := (d.app b z).property
+      refine ⟨a,⟨⟨u,v,?_⟩⟩⟩
+      calc u ≫ v = (d.app b z).val := h
+           _ = (d ≫ inc).app b z := rfl
+           _ = e.hom.app b z := by rw [he]
+           _ = 𝟙 b := by simp [z]
+    · rintro ⟨a,⟨s⟩⟩
+      let β := L.descOfIsLeftKanExtension α H (𝟙 _)
+      have fac (a') (v : b ⟶ i.obj a') : β.app _ (α.app a' v) = v :=
+        ConcreteCategory.congr_hom (L.descOfIsLeftKanExtension_fac_app α H (𝟙 _) a') v
+      let γ : H ⟶ L := {
+        app := fun x => ↾fun y => L.map (s.r ≫ y) (α.app a s.i)
+        naturality := by
+          intro x y k
+          ext z
+          change L.map (s.r ≫ z ≫ k) (α.app a s.i) = L.map k (L.map (s.r ≫ z) (α.app a s.i))
+          rw [← Category.assoc,Functor.map_comp_apply] }
+      refine ⟨⟨β,γ,?_,?_⟩⟩
+      · apply L.hom_ext_of_isLeftKanExtension α
+        ext a' v
+        change L.map (s.r ≫ β.app _ (α.app a' v)) (α.app a s.i) = α.app a' v
+        rw [fac]
+        have hn := α.naturality_apply (i.preimage (s.r ≫ v)) s.i
+        simpa [Category.assoc,← Category.assoc s.i, s.retract] using hn.symm
+      · ext x y
+        change β.app x (L.map (s.r ≫ y) (α.app a s.i)) = y
+        rw [β.naturality_apply,fac]
+        change s.i ≫ s.r ≫ y = y
+        rw [← Category.assoc,s.retract,Category.id_comp]
+  · intro A B _ _ i _ _ _ b R α _
+    let H := coyoneda.obj (op b)
+    have make (x : B) (z : R.obj x) :
+        ∃ g : b ⟶ x, ∀ a (k : x ⟶ i.obj a), g ≫ k = α.app a (R.map k z) := by
+      let c : Cocone (CostructuredArrow.proj i.op (op x) ⋙ i.op) := {
+        pt := op b
+        ι := {
+          app := fun a => (α.app a.left.unop (R.map a.hom.unop z)).op
+          naturality := by
+            intro a₁ a₂ f
+            apply Quiver.Hom.unop_inj
+            have hn := α.naturality_apply f.left.unop (R.map a₂.hom.unop z)
+            have hw := congrArg Quiver.Hom.unop f.w
+            dsimp at hw
+            change (α.app a₂.left.unop (R.map a₂.hom.unop z) ≫ i.map f.left.unop) = _
+            change _ = ((α.app a₁.left.unop (R.map a₁.hom.unop z)).op ≫ 𝟙 (op b)).unop
+            rw [Category.comp_id]
+            simpa [← Functor.map_comp_apply,hw] using hn.symm } }
+      refine ⟨((i.op.denseAt (op x)).desc c).unop,?_⟩
+      intro a k
+      have h := (i.op.denseAt (op x)).fac c (CostructuredArrow.mk k.op)
+      change (𝟙 _ ≫ k.op) ≫ (i.op.denseAt (op x)).desc c = (α.app a (R.map k z)).op at h
+      rw [Category.id_comp] at h
+      exact congrArg Quiver.Hom.unop h
+    choose g hg using make
+    let v : R ⟶ H := {
+      app := fun x => ↾(g x)
+      naturality := by
+        intro x y f
+        ext z
+        apply detect i
+        intro a k
+        change g y (R.map f z) ≫ k = (g x z ≫ f) ≫ k
+        rw [Category.assoc,hg,hg,Functor.map_comp_apply] }
+    have va (a : A) (z : R.obj (i.obj a)) : v.app _ z = α.app a z := by
+      simpa [v] using hg (i.obj a) z a (𝟙 _)
+    let t := R.liftOfIsRightKanExtension α H (𝟙 _)
+    have ht (a) (y : b ⟶ i.obj a) : α.app a (t.app _ y) = y :=
+      ConcreteCategory.congr_hom (R.liftOfIsRightKanExtension_fac_app α H (𝟙 _) a) y
+    refine ⟨⟨v,t,?_,?_⟩⟩
+    · apply R.hom_ext_of_isRightKanExtension α
+      ext a z
+      change α.app _ (t.app _ (v.app _ z)) = α.app _ z
+      rw [ht,va]
+    · ext x y
+      change g x (t.app _ y) = y
+      apply detect i
+      intro a k
+      rw [hg,← t.naturality_apply,ht]
+      rfl

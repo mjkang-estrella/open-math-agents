@@ -1,66 +1,47 @@
 import OMAStatements.S_arxiv_2110_07001
-import Mathlib
 
-open Polynomial
-
-theorem OMA.coeff_step (n m : ℕ) (hm : m ≤ n) :
-    (OMA.S_arxiv_2110_07001.numerator (n + 1)).coeff (m + 1) =
-      ((m + 1 : ℕ) : ℂ) * (OMA.S_arxiv_2110_07001.numerator n).coeff (m + 1) +
-      ((n + 2 - (m + 1) : ℕ) : ℂ) * (OMA.S_arxiv_2110_07001.numerator n).coeff m := by
-  set p := OMA.S_arxiv_2110_07001.numerator n with hp
-  have h : OMA.S_arxiv_2110_07001.numerator (n + 1) =
-      C ((n : ℂ) + 1) * (X * p) + X * derivative p - X * (X * derivative p) := by
-    rw [OMA.S_arxiv_2110_07001.numerator, ← hp]
-    simp only [map_add, map_natCast, map_one]
-    ring
-  rw [h, coeff_sub, coeff_add, coeff_C_mul, coeff_X_mul, coeff_X_mul, coeff_X_mul,
-    coeff_derivative]
-  have h2 : ((n + 2 - (m + 1) : ℕ) : ℂ) = (n : ℂ) + 1 - m := by
-    rw [show n + 2 - (m + 1) = (n + 1) - m by omega, Nat.cast_sub (by omega)]
-    push_cast; ring
-  rw [h2]
-  rcases m with _ | k
-  · simp [coeff_X_zero]
-    ring
-  · rw [coeff_X_mul, coeff_derivative]
-    push_cast
-    ring
+open OMA.S_arxiv_2110_07001 Polynomial
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_2110_07001.main := by
+  have step (n : ℕ) :
+      numerator (n+1) = C ((n : ℂ)+1) * (X * numerator n) +
+        (X * (numerator n).derivative - X^2 * (numerator n).derivative) := by
+    simp only [numerator, map_add, C_eq_natCast, map_one]
+    ring
+  have bounds (n : ℕ) : (numerator n).natDegree ≤ n + 1 ∧ (numerator n).coeff 0 = 0 := by
+    induction n with
+    | zero => simp [numerator]
+    | succ n ih =>
+      let P := numerator n
+      have hP : P.natDegree ≤ n+1 := ih.1
+      have hd := P.natDegree_derivative_le
+      have hd' : P.derivative.natDegree ≤ n := by omega
+      rw [step]
+      refine ⟨?_, ?_⟩
+      · apply natDegree_add_le_of_degree_le
+        · exact (natDegree_C_mul_le _ _).trans
+            (by simpa only [Nat.add_comm 1] using natDegree_mul_le_of_le natDegree_X_le hP)
+        · apply le_trans (natDegree_sub_le _ _)
+          apply max_le
+          · exact (natDegree_mul_le_of_le natDegree_X_le hd').trans (by omega)
+          · simpa only [Nat.add_comm 2] using
+              natDegree_mul_le_of_le (natDegree_X_pow_le (R := ℂ) 2) hd'
+      · simp [coeff_X_pow_mul']
   intro n
-  refine ⟨?_, ?_, ?_⟩
-  · induction n with
-    | zero => simp [OMA.S_arxiv_2110_07001.numerator]
-    | succ k ih =>
-      rw [OMA.S_arxiv_2110_07001.numerator]
-      have hd : (derivative (OMA.S_arxiv_2110_07001.numerator k)).natDegree ≤ k :=
-        (natDegree_derivative_le _).trans (by omega)
-      have h1 : ((k + 1 : ℂ[X]) * X * OMA.S_arxiv_2110_07001.numerator k).natDegree ≤ k + 2 := by
-        refine (natDegree_mul_le).trans ?_
-        have : ((k + 1 : ℂ[X]) * X).natDegree ≤ 1 := by
-          refine (natDegree_mul_le).trans ?_
-          have a : ((k + 1 : ℂ[X])).natDegree = 0 := by
-            rw [show ((k + 1 : ℂ[X])) = C ((k:ℂ) + 1) by simp]; exact natDegree_C _
-          have b : (X : ℂ[X]).natDegree ≤ 1 := natDegree_X_le
-          omega
-        omega
-      have h2 : ((X : ℂ[X]) * (1 - X) * derivative (OMA.S_arxiv_2110_07001.numerator k)).natDegree ≤ k + 2 := by
-        refine (natDegree_mul_le).trans ?_
-        have : ((X : ℂ[X]) * (1 - X)).natDegree ≤ 2 := by
-          refine (natDegree_mul_le).trans ?_
-          have b : (X : ℂ[X]).natDegree ≤ 1 := natDegree_X_le
-          have c : ((1 : ℂ[X]) - X).natDegree ≤ 1 := by
-            refine (natDegree_sub_le _ _).trans ?_
-            simp
-          omega
-        omega
-      exact (natDegree_add_le _ _).trans (max_le h1 h2)
-  · cases n with
-    | zero => simp [OMA.S_arxiv_2110_07001.numerator]
-    | succ k =>
-      rw [OMA.S_arxiv_2110_07001.numerator]
-      simp
-  · intro i hi1 hi2
-    obtain ⟨m, rfl⟩ : ∃ m, i = m + 1 := ⟨i - 1, by omega⟩
-    have := OMA.coeff_step n m (by omega)
-    simpa using this
+  refine ⟨(bounds n).1, (bounds n).2, ?_⟩
+  intro i hi hin
+  obtain ⟨k,rfl⟩ : ∃ k : ℕ, i = k+1 := ⟨i-1, by omega⟩
+  cases k with
+  | zero =>
+    rw [step, coeff_add, coeff_C_mul, coeff_X_mul, coeff_sub, coeff_X_mul, coeff_derivative,
+      coeff_X_pow_mul']
+    norm_num [(bounds n).2]
+  | succ k =>
+    have hk : k ≤ n := by omega
+    have hsub : n + 2 - (k + 1 + 1) = n - k := by omega
+    rw [step, coeff_add, coeff_C_mul, coeff_X_mul, coeff_sub, coeff_X_mul,
+      show k + 1 + 1 = k + 2 from rfl, coeff_X_pow_mul, coeff_derivative, coeff_derivative]
+    rw [show n + 2 - (k + 2) = n - k by omega, Nat.cast_sub hk]
+    rw [show k + 2 - 1 = k + 1 by omega]
+    push_cast
+    ring

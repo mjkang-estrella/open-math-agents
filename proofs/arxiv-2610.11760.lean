@@ -1,99 +1,70 @@
 import OMAStatements.S_arxiv_2610_11760
 
-/-!
-Proof of OMA.S_arxiv_2610_11760.main.
+open Finset OMA.S_arxiv_2610_11760
 
-Expand `∏ (δ B_ℓ + A_ℓ) = ∑_S δ^{|S|} ∏_S B ∏_{Sᶜ} A` (`Finset.prod_add`), group the subsets by
-size (`Finset.powerset_card_disjiUnion`), and split off the sizes 0 and 1. The bound follows
-termwise from `|δ|^{k-2} ≤ 1`, `∏_S |B| ≤ M_B^k` and `∏_{Sᶜ} |A| ≤ M_A^{m-k}`.
--/
-
-namespace OMA.P_arxiv_2610_11760
-
-open OMA.S_arxiv_2610_11760
-
-lemma expand (m : ℕ) (A B : Fin m → ℝ) (δ : ℝ) :
-    ∏ ℓ, (A ℓ + δ * B ℓ) = ∑ k ∈ Finset.range (m + 1),
-      ∑ S ∈ (Finset.univ : Finset (Fin m)).powersetCard k,
-        δ ^ k * (∏ j ∈ S, B j) * ∏ ℓ ∈ Sᶜ, A ℓ := by
-  have h : (fun ℓ => A ℓ + δ * B ℓ) = fun ℓ => δ * B ℓ + A ℓ := by ext; ring
-  rw [h, Finset.prod_add, ← Finset.sum_fiberwise_of_maps_to (g := Finset.card)
-    (t := Finset.range (m + 1))]
-  · refine Finset.sum_congr rfl fun k _ => ?_
-    rw [← Finset.powersetCard_eq_filter]
-    refine Finset.sum_congr rfl fun S hS => ?_
-    rw [Finset.mem_powersetCard] at hS
-    rw [Finset.prod_mul_distrib, Finset.prod_const, hS.2, Finset.compl_eq_univ_sdiff]
-  · intro t _
-    rw [Finset.mem_range]
-    have := Finset.card_le_univ t
-    simp only [Fintype.card_fin] at this
-    omega
-
-lemma bound_term (m k : ℕ) (A B : Fin m → ℝ) (MA MB δ : ℝ) (hA : ∀ ℓ, |A ℓ| ≤ MA)
-    (hB : ∀ ℓ, |B ℓ| ≤ MB) (hδ : |δ| ≤ 1) (S : Finset (Fin m)) (hS : S.card = k) :
-    |δ ^ (k - 2) * (∏ j ∈ S, B j) * ∏ ℓ ∈ Sᶜ, A ℓ| ≤ MB ^ k * MA ^ (m - k) := by
-  rw [abs_mul, abs_mul, abs_pow, Finset.abs_prod, Finset.abs_prod]
-  have h1 : |δ| ^ (k - 2) ≤ 1 := pow_le_one₀ (abs_nonneg _) hδ
-  have h2 : ∏ j ∈ S, |B j| ≤ MB ^ k := by
-    rw [← hS, ← Finset.prod_const]
-    exact Finset.prod_le_prod (fun _ _ => abs_nonneg _) (fun j _ => hB j)
-  have h3 : ∏ ℓ ∈ Sᶜ, |A ℓ| ≤ MA ^ (m - k) := by
-    have hc : Sᶜ.card = m - k := by rw [Finset.card_compl, Fintype.card_fin, hS]
-    rw [← hc, ← Finset.prod_const]
-    exact Finset.prod_le_prod (fun _ _ => abs_nonneg _) (fun j _ => hA j)
-  have p2 : 0 ≤ ∏ j ∈ S, |B j| := Finset.prod_nonneg fun _ _ => abs_nonneg _
-  have p3 : 0 ≤ ∏ ℓ ∈ Sᶜ, |A ℓ| := Finset.prod_nonneg fun _ _ => abs_nonneg _
-  have pMB : 0 ≤ MB ^ k := le_trans p2 h2
-  calc |δ| ^ (k - 2) * (∏ j ∈ S, |B j|) * ∏ ℓ ∈ Sᶜ, |A ℓ|
-      ≤ 1 * MB ^ k * MA ^ (m - k) := by
-        gcongr
-    _ = MB ^ k * MA ^ (m - k) := by ring
-
-end OMA.P_arxiv_2610_11760
-
-open OMA.P_arxiv_2610_11760 OMA.S_arxiv_2610_11760 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2610_11760.main := by
-  intro m hm A B MA MB δ hMA hMB hA hB hδ
+  classical
+  intro m hm A B MA MB δ hA hB ha hb hd
+  let U : Finset (Fin m) := univ
+  let P (S : Finset (Fin m)) : ℝ := (∏ i ∈ S, δ*B i) * ∏ i ∈ Sᶜ, A i
+  let G (k : ℕ) : ℝ := ∑ S ∈ U.powersetCard k, P S
   constructor
-  · obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩
-    rw [expand, Finset.sum_range_succ', Finset.sum_range_succ']
-    unfold remainder
-    rw [show Finset.Icc 2 (n + 2) = Finset.Ico 2 (n + 3) by rfl, Finset.sum_Ico_eq_sum_range,
-      show n + 3 - 2 = n + 1 by omega, Finset.mul_sum]
-    simp only [Finset.powersetCard_zero, Finset.sum_singleton, pow_zero, Finset.prod_empty,
-      one_mul, Finset.compl_empty, Finset.powersetCard_one, Finset.sum_map,
-      Function.Embedding.coeFn_mk, Finset.prod_singleton, pow_one, Finset.compl_singleton]
-    have e : ∀ k ∈ Finset.range (n + 1),
-        ∑ S ∈ (Finset.univ : Finset (Fin (n + 2))).powersetCard (k + 1 + 1),
-          δ ^ (k + 1 + 1) * (∏ j ∈ S, B j) * ∏ ℓ ∈ Sᶜ, A ℓ =
-        δ ^ 2 * ∑ S ∈ (Finset.univ : Finset (Fin (n + 2))).powersetCard (2 + k),
-          δ ^ (2 + k - 2) * (∏ j ∈ S, B j) * ∏ ℓ ∈ Sᶜ, A ℓ := by
-      intro k _
-      rw [show k + 1 + 1 = 2 + k by omega, show 2 + k - 2 = k by omega, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun S _ => ?_
-      rw [pow_add]; ring
-    have e1 : ∑ S ∈ (Finset.univ : Finset (Fin (n + 2))).powersetCard (0 + 1),
-        (δ ^ (0 + 1) * ∏ j ∈ S, B j) * ∏ ℓ ∈ Sᶜ, A ℓ =
-        ∑ i, δ * (B i * ∏ ℓ ∈ Finset.univ.erase i, A ℓ) := by
-      rw [zero_add, Finset.powersetCard_one, Finset.sum_map]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      simp only [Function.Embedding.coeFn_mk, Finset.prod_singleton, pow_one,
-        Finset.compl_singleton]
+  · have hp : (∏ i, (A i+δ*B i)) = ∑ S ∈ U.powerset, P S := by
+      simp_rw [add_comm (A _) (δ*B _)]
+      simpa only [P,U,compl_eq_univ_sdiff] using Finset.prod_add (fun i => δ*B i) A U
+    have hg : (∑ S ∈ U.powerset, P S) = ∑ k ∈ Icc 0 m, G k := by
+      rw [powerset_card_biUnion,sum_biUnion]
+      · simp only [U,card_univ,Fintype.card_fin,Nat.range_succ_eq_Icc_zero,G]
+      · intro i _ j _ hij
+        exact U.pairwise_disjoint_powersetCard hij
+    have hg₀ : G 0 = ∏ i, A i := by simp [G,P,powersetCard_zero]
+    have hg₁ : G 1 = δ * ∑ i, B i * ∏ j ∈ U.erase i, A j := by
+      simp only [G,powersetCard_one,sum_map,Function.Embedding.coeFn_mk,P,prod_singleton,
+        compl_eq_univ_sdiff,sdiff_singleton_eq_erase,U,mul_assoc,mul_sum]
+    have hsplit : Icc 0 m = insert 0 (insert 1 (Icc 2 m)) := by
+      ext k
+      simp only [mem_Icc,mem_insert]
+      omega
+    have hrest : (∑ k ∈ Icc 2 m, G k) = remainder m A B δ := by
+      unfold remainder
+      rw [mul_sum]
+      apply sum_congr rfl
+      intro k hk
+      dsimp only [G,U]
+      rw [mul_sum]
+      apply sum_congr rfl
+      intro S hS
+      have hS' := (mem_powersetCard.mp hS).2
+      have h₂ : 2 ≤ k := (mem_Icc.mp hk).1
+      unfold P
+      rw [prod_mul_distrib,prod_const,hS']
+      rw [show δ^k = δ^2*δ^(k-2) by rw [← pow_add,Nat.add_sub_of_le h₂]]
       ring
-    rw [Finset.sum_congr rfl e, e1, ← Finset.mul_sum]
-    simp only [mul_assoc]
+    rw [hp,hg,hsplit,sum_insert (by simp),sum_insert (by simp),hg₀,hg₁,hrest]
     ring
   · unfold remainder
-    rw [abs_mul, abs_of_nonneg (sq_nonneg δ)]
-    gcongr
-    refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun k _ => ?_)
-    refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-    calc ∑ S ∈ (Finset.univ : Finset (Fin m)).powersetCard k,
-          |δ ^ (k - 2) * (∏ j ∈ S, B j) * ∏ ℓ ∈ Sᶜ, A ℓ|
-        ≤ ∑ S ∈ (Finset.univ : Finset (Fin m)).powersetCard k, MB ^ k * MA ^ (m - k) :=
-          Finset.sum_le_sum fun S hS =>
-            bound_term m k A B MA MB δ hA hB hδ S (Finset.mem_powersetCard.1 hS).2
-      _ = (m.choose k : ℝ) * MB ^ k * MA ^ (m - k) := by
-          rw [Finset.sum_const, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin,
-            nsmul_eq_mul]; ring
+    rw [abs_mul,abs_of_nonneg (sq_nonneg δ)]
+    apply mul_le_mul_of_nonneg_left _ (sq_nonneg δ)
+    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun k hk => ?_)
+    refine (abs_sum_le_sum_abs _ _).trans ?_
+    calc
+      _ ≤ ∑ S ∈ (univ : Finset (Fin m)).powersetCard k, MB^k * MA^(m-k) := by
+        apply sum_le_sum
+        intro S hS
+        have hcard := (mem_powersetCard.mp hS).2
+        have hc : Sᶜ.card = m-k := by rw [card_compl,Fintype.card_fin,hcard]
+        have hBp : (∏ j ∈ S, |B j|) ≤ MB^k := by
+          calc
+            _ ≤ ∏ j ∈ S, MB := prod_le_prod (fun _ _ => abs_nonneg _) (fun _ _ => hb _)
+            _ = _ := by rw [prod_const,hcard]
+        have hAp : (∏ j ∈ Sᶜ, |A j|) ≤ MA^(m-k) := by
+          calc
+            _ ≤ ∏ j ∈ Sᶜ, MA := prod_le_prod (fun _ _ => abs_nonneg _) (fun _ _ => ha _)
+            _ = _ := by rw [prod_const,hc]
+        simp only [abs_mul,abs_pow,abs_prod]
+        have hδp : |δ|^(k-2) ≤ 1 := pow_le_one₀ (abs_nonneg _) hd
+        calc
+          _ ≤ 1 * MB^k * MA^(m-k) := by
+            gcongr
+          _ = _ := by rw [one_mul]
+      _ = _ := by simp [sum_const,card_powersetCard,nsmul_eq_mul,mul_assoc]

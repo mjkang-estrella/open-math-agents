@@ -1,41 +1,39 @@
 import OMAStatements.S_arxiv_2402_04468
-import Mathlib
+
+open OMA.S_arxiv_2402_04468
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_2402_04468.main := by
   intro k V _ _ _ Q Δ H hQQ hQΔ hΔΔ
-  have hres : ∀ x ∈ LinearMap.ker Q, Δ x ∈ LinearMap.ker Q := by
-    intro x hx
-    rw [LinearMap.mem_ker] at hx ⊢
-    have := hQΔ x
-    rw [hx, map_zero, add_zero] at this
-    exact this
-  let Δ' : Module.End k (LinearMap.ker Q) := Δ.restrict hres
-  have hle : OMA.S_arxiv_2402_04468.boundaries Q ≤
-      (OMA.S_arxiv_2402_04468.boundaries Q).comap Δ' := by
+  let Z := LinearMap.ker Q
+  let B := boundaries Q
+  have cycle (v : Z) : Δ v ∈ Z := by
+    change Q (Δ v) = 0
+    have hz : Q v = 0 := v.2
+    simpa [hz] using hQΔ v
+  let d : Z →ₗ[k] Z := (Δ.comp Z.subtype).codRestrict Z cycle
+  let p := B.mkQ
+  have hb : B ≤ LinearMap.ker (p.comp d) := by
     intro v hv
-    simp only [OMA.S_arxiv_2402_04468.boundaries, Submodule.mem_comap,
-      Submodule.subtype_apply, LinearMap.mem_range] at hv ⊢
-    obtain ⟨u, hu⟩ := hv
-    refine ⟨-Δ u, ?_⟩
-    have h1 := hQΔ u
-    rw [hu] at h1
-    show Q (-Δ u) = Δ (v : V)
-    rw [map_neg]
-    exact neg_eq_of_add_eq_zero_right h1
-  refine ⟨(OMA.S_arxiv_2402_04468.boundaries Q).mapQ
-      (OMA.S_arxiv_2402_04468.boundaries Q) Δ' hle, ?_, ?_⟩
-  · intro v w hvw
-    rw [Submodule.mkQ_apply, Submodule.mkQ_apply, Submodule.mapQ_apply]
-    congr 1
-    exact Subtype.ext hvw
+    obtain ⟨x, hx⟩ : ∃ x, Q x = (v : V) := hv
+    change p (d v) = 0
+    have h : d v ∈ B := by
+      change (Δ (v : V)) ∈ LinearMap.range Q
+      refine ⟨-Δ x, ?_⟩
+      rw [map_neg, ← hx]
+      exact neg_eq_of_add_eq_zero_left (by simpa [add_comm] using hQΔ x)
+    exact (Submodule.Quotient.mk_eq_zero B).mpr h
+  let D := B.liftQ (p.comp d) hb
+  have hD (v : Z) : D (p v) = p (d v) := rfl
+  refine ⟨D, fun v w h => ?_, ?_⟩
+  · change D (p v) = p w
+    rw [hD, show d v = w from Subtype.ext h]
   · apply LinearMap.ext
-    intro x
-    induction x using Submodule.Quotient.induction_on with
-    | H v =>
-      rw [LinearMap.comp_apply, Submodule.mapQ_apply, Submodule.mapQ_apply,
-        LinearMap.zero_apply, Submodule.Quotient.mk_eq_zero]
-      simp only [OMA.S_arxiv_2402_04468.boundaries, Submodule.mem_comap,
-        Submodule.subtype_apply, LinearMap.mem_range]
-      refine ⟨H v, ?_⟩
-      show Q (H v) = Δ (Δ (v : V))
-      rw [hΔΔ, LinearMap.mem_ker.mp v.2, map_zero, add_zero]
+    intro y
+    obtain ⟨v, rfl⟩ := B.mkQ_surjective y
+    change D (D (p v)) = 0
+    rw [hD, hD]
+    apply (Submodule.Quotient.mk_eq_zero B).mpr
+    change Δ (Δ (v : V)) ∈ LinearMap.range Q
+    refine ⟨H v, ?_⟩
+    have hz : Q v = 0 := v.2
+    simpa [hz] using (hΔΔ v).symm

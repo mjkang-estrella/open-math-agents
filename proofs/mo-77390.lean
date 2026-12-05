@@ -1,88 +1,62 @@
 import OMAStatements.S_mo_77390
-import Mathlib
 
-namespace OMA.P_mo_77390
-
-open Matrix OMA.S_mo_77390
-
-private theorem finish {n : ℕ} {M : Matrix (Fin n) (Fin n) ℝ} {q z : Fin n → ℝ}
-    (h : StepOneState M q ∅ z) : IsSolution M q z := by
-  have hw : S_mo_77390.residual M q z = 0 := funext fun i => h.2.2 i (by simp)
-  unfold IsSolution
-  rw [hw]
-  exact ⟨h.1, fun _ => le_rfl, by simp⟩
-
-private theorem residual_example (z : Fin 3 → ℝ) :
-    S_mo_77390.residual exampleMatrix exampleOffset z =
-      ![60 * z 0 + 26 * z 1 + 37 * z 2 - 1,
-        26 * z 0 + 36 * z 1 + 29 * z 2 - 1,
-        37 * z 0 + 29 * z 1 + 30 * z 2 - 1] := by
-  ext i
-  fin_cases i <;>
-    simp [S_mo_77390.residual, exampleMatrix, exampleOffset, Matrix.mulVec, dotProduct,
-      Fin.sum_univ_three, Matrix.cons_val_two] <;>
-    ring
-
-private theorem example_posDef : exampleMatrix.PosDef := by
-  apply Matrix.posDef_iff_dotProduct_mulVec.mpr
-  constructor
-  · change exampleMatrix.conjTranspose = exampleMatrix
-    ext i j
-    fin_cases i <;> fin_cases j <;> norm_num [exampleMatrix, Matrix.conjTranspose_apply]
-  · intro x hx
-    let p : ℝ := x 1 + (26 * x 0 + 29 * x 2) / 36
-    let q : ℝ := x 2 + 578 * x 0 / 239
-    have hexpr : star x ⬝ᵥ (exampleMatrix *ᵥ x) =
-        36 * p ^ 2 + (239 / 36) * q ^ 2 + (572 / 239) * (x 0) ^ 2 := by
-      simp [p, q, exampleMatrix, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
-      ring
-    have hnonzero : x 0 ≠ 0 ∨ q ≠ 0 ∨ p ≠ 0 := by
-      by_contra! h
-      rcases h with ⟨hx0, hq, hp⟩
-      have hx2 : x 2 = 0 := by simpa [q, hx0] using hq
-      have hx1 : x 1 = 0 := by simpa [p, hx0, hx2] using hp
-      apply hx
-      funext i
-      fin_cases i
-      · exact hx0
-      · exact hx1
-      · exact hx2
-    rw [hexpr]
-    rcases hnonzero with h0 | hq | hp
-    · nlinarith [sq_nonneg p, sq_nonneg q, sq_pos_of_ne_zero h0]
-    · nlinarith [sq_nonneg p, sq_nonneg (x 0), sq_pos_of_ne_zero hq]
-    · nlinarith [sq_nonneg q, sq_nonneg (x 0), sq_pos_of_ne_zero hp]
-
-private theorem example_solution : IsSolution exampleMatrix exampleOffset examplePrimal := by
-  have hw : S_mo_77390.residual exampleMatrix exampleOffset examplePrimal = ![46 / 239, 0, 0] := by
-    rw [residual_example]
-    ext i
-    fin_cases i <;> norm_num [examplePrimal, Matrix.cons_val_two]
-  unfold IsSolution
-  rw [hw]
-  refine ⟨?_, ?_, ?_⟩
-  · intro i
-    fin_cases i <;> norm_num [examplePrimal]
-  · intro i
-    fin_cases i <;> norm_num
-  · norm_num [examplePrimal, dotProduct, Fin.sum_univ_three, Matrix.cons_val_two]
-
-private theorem example_no_empty_basis :
-    ¬ ∃ z, StepOneState exampleMatrix exampleOffset ∅ z := by
-  rintro ⟨z, h⟩
-  have h0 := h.2.2 0 (by simp)
-  have h1 := h.2.2 1 (by simp)
-  have h2 := h.2.2 2 (by simp)
-  rw [residual_example] at h0 h1 h2
-  simp [Matrix.cons_val_two] at h0 h1 h2
-  have hz : 572 * z 0 + 46 = 0 := by
-    linear_combination 239 * h0 + 293 * h1 - 578 * h2
-  linarith [h.1 0]
-
-end OMA.P_mo_77390
+open OMA.S_mo_77390 Matrix
 
 theorem OMA.solution : type_of% @OMA.S_mo_77390.main := by
-  refine ⟨?_, OMA.P_mo_77390.example_posDef, OMA.P_mo_77390.example_solution,
-    OMA.P_mo_77390.example_no_empty_basis⟩
-  intro n M q z _ h
-  exact OMA.P_mo_77390.finish h
+  refine ⟨?_,?_,?_,?_⟩
+  · intro n M q z hM ⟨hz,_,hr⟩
+    have hr' : OMA.S_mo_77390.residual M q z = 0 := funext fun i => hr i (by simp)
+    simp [IsSolution,hr',hz]
+  · apply Matrix.posDef_iff_dotProduct_mulVec.mpr
+    constructor
+    · ext i j
+      fin_cases i <;> fin_cases j <;> norm_num [exampleMatrix,Matrix.conjTranspose_apply]
+    · intro x hx
+      let a := x 0
+      let b := x 1
+      let c := x 2
+      let u := a+(13:ℝ)/30*b+(37:ℝ)/60*c
+      let v := b+(389:ℝ)/742*c
+      have he : star x ⬝ᵥ (exampleMatrix *ᵥ x) =
+          60*u^2+(371:ℝ)/15*v^2+(143:ℝ)/371*c^2 := by
+        simp [exampleMatrix,Matrix.mulVec,Matrix.vecHead,Matrix.vecTail,Matrix.vec3_dotProduct,
+          u,v,a,b,c,Pi.star_apply]
+        ring
+      rw [he]
+      by_contra! hn
+      have hc : c = 0 := sq_eq_zero_iff.mp (by nlinarith [sq_nonneg u,sq_nonneg v,sq_nonneg c])
+      have hv : v = 0 := sq_eq_zero_iff.mp (by nlinarith [sq_nonneg u,sq_nonneg v,sq_nonneg c])
+      have hu : u = 0 := sq_eq_zero_iff.mp (by nlinarith [sq_nonneg u,sq_nonneg v,sq_nonneg c])
+      have hb : b = 0 := by simpa [v,hc] using hv
+      have ha : a = 0 := by simpa [u,hb,hc] using hu
+      apply hx
+      funext i
+      fin_cases i <;> first | exact ha | exact hb | exact hc
+  · have he : OMA.S_mo_77390.residual exampleMatrix exampleOffset examplePrimal = ![(46:ℝ)/239,0,0] := by
+      funext i
+      fin_cases i <;> norm_num [OMA.S_mo_77390.residual,exampleMatrix,exampleOffset,examplePrimal,
+        Matrix.mulVec,Matrix.vecHead,Matrix.vecTail]
+      · change (26:ℝ)/239 + 7/239*37 - 1 = 46/239
+        norm_num
+      · change (36:ℝ)/239 + 7/239*29 - 1 = 0
+        norm_num
+      · change (29:ℝ)/239 + 7/239*30 - 1 = 0
+        norm_num
+    unfold IsSolution
+    rw [he]
+    refine ⟨?_,?_,?_⟩
+    · intro i
+      fin_cases i <;> norm_num [examplePrimal]
+    · intro i
+      fin_cases i <;> norm_num
+    · norm_num [examplePrimal,Matrix.vecHead,Matrix.vecTail]
+  · rintro ⟨z,hz,_,hr⟩
+    have H (i : Fin 3) : OMA.S_mo_77390.residual exampleMatrix exampleOffset z i = 0 := hr i (by simp)
+    have h0 := H 0
+    have h1 := H 1
+    have h2 := H 2
+    norm_num [OMA.S_mo_77390.residual,exampleMatrix,exampleOffset,Matrix.mulVec,Matrix.vecHead,Matrix.vecTail,
+      show (2:Fin 3) = (0:Fin 1).succ.succ by decide] at h0 h1 h2
+    change 37*z 0 + (29*z 1 + 30*z 2) + -1 = 0 at h2
+    have e : z 0 = -(23:ℝ)/286 := by linarith
+    linarith [hz 0]
